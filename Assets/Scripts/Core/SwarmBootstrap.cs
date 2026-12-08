@@ -13,6 +13,8 @@ namespace SwarmLab
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Build()
         {
+            // The AR scene builds its own (room-scale) swarm, so stand down there.
+            if (GameObject.Find("AR_Root") != null) return;
             if (Object.FindFirstObjectByType<SwarmManager>() != null) return; // already set up
 
             // --- Camera ---

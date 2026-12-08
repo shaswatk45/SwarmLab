@@ -137,6 +137,8 @@ namespace SwarmLab
 
         private void Update()
         {
+            // In AR the swarm appears only after the user taps to place it.
+            if (_swarm == null) _swarm = FindFirstObjectByType<SwarmManager>();
             if (_swarm == null || _stats == null) return;
             _fps = Mathf.Lerp(_fps, 1f / Mathf.Max(Time.deltaTime, 1e-5f), 0.1f);
             var b = _swarm.ActiveBehaviour;

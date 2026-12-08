@@ -11,6 +11,14 @@ namespace SwarmLab
     /// </summary>
     public static class VizPrimitives
     {
+        /// <summary>
+        /// Maps the simulation's native world space into wherever it should appear.
+        /// Identity on desktop (no change). In AR it is set to the room anchor + scale,
+        /// so the whole 25 m sim is rendered at ~1.5 m on your floor without re-tuning
+        /// any behaviour. Every instanced draw (agents + extras) goes through it.
+        /// </summary>
+        public static Matrix4x4 Presentation = Matrix4x4.identity;
+
         private static Mesh _sphere, _cube, _capsule, _quad;
 
         public static Mesh Sphere { get { if (_sphere == null) _sphere = Grab(PrimitiveType.Sphere); return _sphere; } }
@@ -48,12 +56,12 @@ namespace SwarmLab
         public static void DrawInstanced(Mesh mesh, Material material, List<Matrix4x4> matrices)
         {
             if (mesh == null || material == null || matrices == null || matrices.Count == 0) return;
-            var rp = new RenderParams(material) { worldBounds = new Bounds(Vector3.zero, Vector3.one * 2000f) };
+            var rp = new RenderParams(material) { worldBounds = new Bounds(Vector3.zero, Vector3.one * 10000f) };
             int drawn = 0;
             while (drawn < matrices.Count)
             {
                 int n = Mathf.Min(1023, matrices.Count - drawn);
-                for (int j = 0; j < n; j++) _batch[j] = matrices[drawn + j];
+                for (int j = 0; j < n; j++) _batch[j] = Presentation * matrices[drawn + j];
                 Graphics.RenderMeshInstanced(rp, mesh, 0, _batch, n);
                 drawn += n;
             }

@@ -55,7 +55,11 @@ namespace SwarmLab
         {
             try
             {
-                string root = Directory.GetParent(Application.dataPath).FullName;
+                // On desktop, save next to the project; on mobile use the writable
+                // persistent data path (the only place an app may write on Android/iOS).
+                string root = Application.isEditor
+                    ? Directory.GetParent(Application.dataPath).FullName
+                    : Application.persistentDataPath;
                 string dir = Path.Combine(root, "SwarmLab_Reports");
                 Directory.CreateDirectory(dir);
                 string file = Path.Combine(dir, "run_" + System.DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".csv");

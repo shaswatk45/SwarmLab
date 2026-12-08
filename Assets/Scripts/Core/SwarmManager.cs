@@ -196,9 +196,10 @@ namespace SwarmLab
 
             var rp = new RenderParams(agentMaterial)
             {
-                worldBounds = new Bounds(transform.position, Vector3.one * (arenaRadius * 4f))
+                worldBounds = new Bounds(Vector3.zero, Vector3.one * 10000f)
             };
 
+            Matrix4x4 present = VizPrimitives.Presentation;
             int n = 0;
             for (int i = 0; i < Count; i++)
             {
@@ -206,7 +207,7 @@ namespace SwarmLab
                 Quaternion rot = velocities[i].sqrMagnitude > 0.0001f
                     ? Quaternion.LookRotation(velocities[i])
                     : Quaternion.identity;
-                _matrixBatch[n++] = Matrix4x4.TRS(positions[i], rot, Vector3.one * agentScale);
+                _matrixBatch[n++] = present * Matrix4x4.TRS(positions[i], rot, Vector3.one * agentScale);
                 if (n == BatchSize)
                 {
                     Graphics.RenderMeshInstanced(rp, agentMesh, 0, _matrixBatch, n);

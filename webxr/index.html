@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>SwarmLab AR — Autonomous Robot Swarm Laboratory</title>
+<style>
+  :root { --cyan:#19e6f2; --ink:#05080f; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#eaf6ff; }
+  canvas { display:block; }
+
+  /* ---- Intro / start screen ---- */
+  #intro {
+    position:fixed; inset:0; z-index:40; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:28px;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, rgba(25,230,242,.18), transparent 60%),
+      radial-gradient(900px 500px at 50% 120%, rgba(120,90,255,.18), transparent 60%),
+      var(--ink);
+  }
+  #intro h1 { font-size: clamp(26px, 7vw, 46px); margin:0 0 6px; letter-spacing:.5px;
+    background:linear-gradient(90deg,#19e6f2,#8ab4ff,#b78cff);
+    -webkit-background-clip:text; background-clip:text; color:transparent; font-weight:800; }
+  #intro .sub { opacity:.75; font-size: clamp(13px, 3.6vw, 16px); max-width:560px; line-height:1.5; }
+  #intro .tag { margin-top:4px; font-size:12px; letter-spacing:3px; opacity:.5; text-transform:uppercase; }
+  .btn {
+    appearance:none; border:1px solid rgba(25,230,242,.5); border-radius:14px;
+    background:linear-gradient(180deg, rgba(25,230,242,.22), rgba(25,230,242,.06));
+    color:#eaffff; font-weight:700; font-size:16px; padding:14px 26px; margin-top:26px;
+    cursor:pointer; backdrop-filter: blur(6px); box-shadow:0 8px 30px rgba(25,230,242,.15);
+  }
+  .btn:active { transform: translateY(1px) scale(.99); }
+  .btn.ghost { border-color:rgba(255,255,255,.25);
+    background:linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.02)); margin-top:12px; font-size:14px; }
+  #note { margin-top:18px; font-size:12px; opacity:.6; max-width:460px; line-height:1.5; }
+
+  /* ---- In-AR / in-preview overlay UI ---- */
+  #ui { position:fixed; inset:0; z-index:30; pointer-events:none; display:none; }
+  #hud {
+    position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:12px; right:12px;
+    display:flex; gap:8px; align-items:center; justify-content:space-between;
+    pointer-events:none;
+  }
+  .pill {
+    pointer-events:none; background:rgba(5,12,22,.62); border:1px solid rgba(25,230,242,.35);
+    border-radius:999px; padding:8px 14px; font-size:13px; font-weight:600; backdrop-filter:blur(8px);
+    display:flex; gap:10px; align-items:center;
+  }
+  .pill .dot { width:8px; height:8px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); }
+  #metric { font-variant-numeric: tabular-nums; opacity:.85; font-weight:500; }
+
+  #hint {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    background:rgba(5,12,22,.7); border:1px solid rgba(25,230,242,.35); border-radius:14px;
+    padding:14px 18px; font-size:14px; text-align:center; max-width:80vw; pointer-events:none;
+    backdrop-filter:blur(8px);
+  }
+
+  #dock {
+    position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+    padding:0 10px; display:flex; flex-direction:column; gap:8px; pointer-events:none;
+  }
+  .row { display:flex; gap:7px; justify-content:center; flex-wrap:wrap; pointer-events:auto; }
+  .chip {
+    border:1px solid rgba(255,255,255,.18); border-radius:12px; padding:9px 12px; font-size:13px;
+    font-weight:650; color:#eaf6ff; background:rgba(5,12,22,.62); backdrop-filter:blur(8px);
+    cursor:pointer; white-space:nowrap; user-select:none;
+  }
+  .chip.active { border-color:var(--cyan); background:rgba(25,230,242,.22);
+    box-shadow:0 0 16px rgba(25,230,242,.25); }
+  .chip.warn { border-color:rgba(255,120,120,.5); }
+  .chip.warn.active { background:rgba(255,90,90,.25); border-color:#ff8a8a; box-shadow:0 0 16px rgba(255,90,90,.3); }
+  #exit { pointer-events:auto; }
+
+  #toast {
+    position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 150px);
+    transform:translateX(-50%); background:rgba(5,12,22,.8); border:1px solid rgba(25,230,242,.4);
+    padding:9px 14px; border-radius:10px; font-size:13px; opacity:0; transition:opacity .3s; pointer-events:none;
+  }
+</style>
+</head>
+<body>
+
+<div id="intro">
+  <div class="tag">VR / AR Lab · Experiential Learning</div>
+  <h1>SwarmLab AR</h1>
+  <div class="sub">Drop an autonomous robot swarm onto your real floor and walk among them.
+    Switch experiments, inject faults, and watch hundreds of agents coordinate — live, in your room.</div>
+  <button class="btn" id="startAR">Enter AR</button>
+  <button class="btn ghost" id="startPreview">Preview on this screen</button>
+  <div id="note"></div>
+</div>
+
+<div id="ui">
+  <div id="hud">
+    <div class="pill"><span class="dot"></span><span id="expName">Flocking</span></div>
+    <div class="pill"><span id="metric">—</span></div>
+  </div>
+  <div id="hint">Point at your floor and move slowly to detect it, then tap to place the swarm.</div>
+  <div id="toast"></div>
+  <div id="dock">
+    <div class="row" id="rowExp"></div>
+    <div class="row" id="rowFx"></div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------------------------------------------------------------------------
+// SwarmLab AR — a WebXR port of the Unity swarm sim. Same ideas (boids,
+// consensus, formation, dispersion, search & rescue, fault injection), rebuilt
+// in Three.js so it runs in the phone browser with no install. Everything works
+// in real-world metres: the lab is ~1.2 m across so it fits in a room.
+// ---------------------------------------------------------------------------
+
+const N = 260;                 // agents
+const R = 0.6;                 // arena radius (metres) -> ~1.2 m lab
+const MAXSPEED = 0.28;
+const MAXFORCE = 0.9;
+const NEIGH = 0.16;            // neighbour radius (m)
+const AGENT = 0.016;           // agent size (m)
+
+let renderer, scene, camera, controls;
+let swarmRoot, mesh, dummy = new THREE.Object3D();
+let reticle, hitTestSource = null, hitTestRequested = false;
+let placed = false, mode = 'preview';
+let xrRefSpace = null;
+
+const pos = new Float32Array(N*3);
+const vel = new Float32Array(N*3);
+const alive = new Uint8Array(N);
+let jammed = false;
+let behaviour = 'flocking';
+const color = new THREE.Color();
+
+// per-behaviour palette
+const PAL = {
+  flocking:  0x19e6f2, rendezvous: 0xffd166, formation: 0xb78cff,
+  disperse:  0x6ee7b7, rescue:     0xff6b6b
+};
+
+// formation slots + rescue survivors (recomputed on activate)
+let slots = null, survivors = null, found = 0, startT = 0;
+
+// ---------------------------------------------------------------------------
+init();
+
+function init(){
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.01, 50);
+  camera.position.set(0, 0.9, 1.8);
+
+  renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.xr.enabled = true;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xbfe9ff, 0x101828, 1.1));
+  const dir = new THREE.DirectionalLight(0xffffff, 1.3); dir.position.set(1,2,1); scene.add(dir);
+
+  // swarm root (moved to the tap point in AR)
+  swarmRoot = new THREE.Group();
+  scene.add(swarmRoot);
+
+  // agents as glowing capsules via InstancedMesh
+  const geo = new THREE.CapsuleGeometry(AGENT*0.5, AGENT*1.4, 3, 6);
+  geo.rotateX(Math.PI/2); // point along +Z so velocity orientation reads
+  const mat = new THREE.MeshStandardMaterial({
+    color:0xffffff, emissive:0x19e6f2, emissiveIntensity:1.6, roughness:.35, metalness:.1 });
+  mesh = new THREE.InstancedMesh(geo, mat, N);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N*3), 3);
+  swarmRoot.add(mesh);
+
+  // a soft base ring so the lab reads as a "pad" on the floor
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(R*0.98, R*1.04, 64),
+    new THREE.MeshBasicMaterial({ color:0x19e6f2, transparent:true, opacity:.35, side:THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI/2; ring.position.y = -R*0.02; swarmRoot.add(ring);
+
+  // reticle for AR placement
+  reticle = new THREE.Mesh(
+    new THREE.RingGeometry(0.07, 0.085, 36).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({ color:0x19e6f2 }));
+  reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, R*0.4, 0); controls.enableDamping = true; controls.enabled = false;
+
+  resetSwarm();
+  buildUI();
+  checkSupport();
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  renderer.setAnimationLoop(loop);
+}
+
+// ---------------------------------------------------------------------------
+function resetSwarm(){
+  for(let i=0;i<N;i++){
+    const d = Math.cbrt(Math.random())*R*0.8;
+    const u = Math.random()*2-1, th = Math.random()*Math.PI*2, s=Math.sqrt(1-u*u);
+    pos[i*3]   = s*Math.cos(th)*d;
+    pos[i*3+1] = Math.abs(u*d)*0.8 + R*0.15;   // keep them above the floor
+    pos[i*3+2] = s*Math.sin(th)*d;
+    vel[i*3]=(Math.random()*2-1)*MAXSPEED*0.4;
+    vel[i*3+1]=(Math.random()*2-1)*MAXSPEED*0.2;
+    vel[i*3+2]=(Math.random()*2-1)*MAXSPEED*0.4;
+    alive[i]=1;
+  }
+  jammed=false; startT=performance.now();
+  applyColor();
+  activate();
+}
+
+function applyColor(){
+  const base = new THREE.Color(PAL[behaviour] || 0x19e6f2);
+  mesh.material.emissive.copy(base);
+  for(let i=0;i<N;i++){ color.copy(base); color.toArray(mesh.instanceColor.array, i*3); }
+  mesh.instanceColor.needsUpdate = true;
+}
+
+function activate(){
+  slots=null; survivors=null; found=0; startT=performance.now();
+  if(behaviour==='formation'){
+    slots=new Float32Array(N*3);
+    // fibonacci sphere
+    for(let i=0;i<N;i++){
+      const y=1-(i/(N-1))*2, r=Math.sqrt(1-y*y), ph=i*2.399963;
+      slots[i*3]=Math.cos(ph)*r*R*0.75;
+      slots[i*3+1]=y*R*0.55 + R*0.5;
+      slots[i*3+2]=Math.sin(ph)*r*R*0.75;
+    }
+  }
+  if(behaviour==='rescue'){
+    const M=10; survivors=[];
+    for(let k=0;k<M;k++){
+      const d=Math.random()*R*0.8, a=Math.random()*Math.PI*2;
+      survivors.push({x:Math.cos(a)*d, y:R*0.12, z:Math.sin(a)*d, hit:false});
+    }
+  }
+  setHUD();
+}
+
+// ---------------------------------------------------------------------------
+// one simulation step (O(n^2) neighbours — fine for a few hundred on a phone)
+function step(dt){
+  const r2 = NEIGH*NEIGH;
+  // centroid for rendezvous
+  let cx=0,cy=0,cz=0,ca=0;
+  for(let i=0;i<N;i++){ if(!alive[i])continue; cx+=pos[i*3];cy+=pos[i*3+1];cz+=pos[i*3+2];ca++; }
+  if(ca>0){ cx/=ca; cy/=ca; cz/=ca; }
+
+  let conn=0;
+  for(let i=0;i<N;i++){
+    if(!alive[i]) continue;
+    const ix=pos[i*3], iy=pos[i*3+1], iz=pos[i*3+2];
+    let fx=0,fy=0,fz=0;
+
+    if(!jammed && (behaviour==='flocking'||behaviour==='disperse')){
+      let sepx=0,sepy=0,sepz=0, alx=0,aly=0,alz=0, cohx=0,cohy=0,cohz=0, n=0;
+      for(let j=0;j<N;j++){
+        if(j===i||!alive[j])continue;
+        const dx=ix-pos[j*3], dy=iy-pos[j*3+1], dz=iz-pos[j*3+2];
+        const d2=dx*dx+dy*dy+dz*dz;
+        if(d2<r2 && d2>1e-8){
+          const d=Math.sqrt(d2);
+          sepx+=dx/d; sepy+=dy/d; sepz+=dz/d;
+          alx+=vel[j*3]; aly+=vel[j*3+1]; alz+=vel[j*3+2];
+          cohx+=pos[j*3]; cohy+=pos[j*3+1]; cohz+=pos[j*3+2];
+          n++;
+        }
+      }
+      conn+=n;
+      if(n>0){
+        if(behaviour==='disperse'){
+          fx+=sepx*3.2; fy+=sepy*3.2; fz+=sepz*3.2;
+        } else {
+          fx+=sepx*1.7; fy+=sepy*1.7; fz+=sepz*1.7;         // separation
+          fx+=(alx/n)*0.9; fy+=(aly/n)*0.9; fz+=(alz/n)*0.9; // alignment
+          fx+=((cohx/n)-ix)*1.1; fy+=((cohy/n)-iy)*1.1; fz+=((cohz/n)-iz)*1.1; // cohesion
+        }
+      }
+    }
+    else if(behaviour==='rendezvous'){
+      fx+=(cx-ix)*1.6; fy+=(cy-iy)*1.6; fz+=(cz-iz)*1.6;
+      // light separation so they don't fully collapse
+      for(let j=0;j<N;j++){ if(j===i||!alive[j])continue;
+        const dx=ix-pos[j*3],dy=iy-pos[j*3+1],dz=iz-pos[j*3+2],d2=dx*dx+dy*dy+dz*dz;
+        if(d2<(AGENT*2)*(AGENT*2)&&d2>1e-8){const d=Math.sqrt(d2);fx+=dx/d*0.6;fy+=dy/d*0.6;fz+=dz/d*0.6;conn++;}
+      }
+    }
+    else if(behaviour==='formation'){
+      fx+=(slots[i*3]-ix)*2.4; fy+=(slots[i*3+1]-iy)*2.4; fz+=(slots[i*3+2]-iz)*2.4;
+    }
+    else if(behaviour==='rescue'){
+      // seek nearest undiscovered survivor; mark found when close
+      let best=-1, bd=1e9;
+      for(let k=0;k<survivors.length;k++){ const s=survivors[k]; if(s.hit)continue;
+        const dx=s.x-ix,dy=s.y-iy,dz=s.z-iz,d2=dx*dx+dy*dy+dz*dz;
+        if(d2<bd){bd=d2;best=k;} }
+      if(best>=0){ const s=survivors[best];
+        fx+=(s.x-ix)*1.8; fy+=(s.y-iy)*1.8; fz+=(s.z-iz)*1.8;
+        if(bd<(AGENT*2.5)*(AGENT*2.5)){ s.hit=true; }
+      } else { // all found -> gentle flock
+        fx+=(cx-ix)*0.8; fy+=(cy-iy)*0.8; fz+=(cz-iz)*0.8;
+      }
+      // spread
+      for(let j=0;j<N;j++){ if(j===i||!alive[j])continue;
+        const dx=ix-pos[j*3],dy=iy-pos[j*3+1],dz=iz-pos[j*3+2],d2=dx*dx+dy*dy+dz*dz;
+        if(d2<(AGENT*3)*(AGENT*3)&&d2>1e-8){const d=Math.sqrt(d2);fx+=dx/d*0.7;fy+=dy/d*0.7;fz+=dz/d*0.7;}
+      }
+    }
+
+    // containment: keep inside the dome and above the floor
+    const dist=Math.sqrt(ix*ix+iy*iy+iz*iz);
+    if(dist>R){ const k=(dist-R)*6; fx-=ix/dist*k; fy-=iy/dist*k; fz-=iz/dist*k; }
+    if(iy<R*0.1){ fy+=(R*0.1-iy)*8; }
+
+    // clamp force
+    const fm=Math.hypot(fx,fy,fz);
+    if(fm>MAXFORCE){ const s=MAXFORCE/fm; fx*=s; fy*=s; fz*=s; }
+
+    vel[i*3]+=fx*dt; vel[i*3+1]+=fy*dt; vel[i*3+2]+=fz*dt;
+    const sp=Math.hypot(vel[i*3],vel[i*3+1],vel[i*3+2]);
+    if(sp>MAXSPEED){ const s=MAXSPEED/sp; vel[i*3]*=s; vel[i*3+1]*=s; vel[i*3+2]*=s; }
+    pos[i*3]+=vel[i*3]*dt; pos[i*3+1]+=vel[i*3+1]*dt; pos[i*3+2]+=vel[i*3+2]*dt;
+  }
+
+  if(behaviour==='rescue'){ found=survivors.filter(s=>s.hit).length; }
+  window.__conn = ca>0 ? conn/ca : 0;
+}
+
+function render(){
+  let drawn=0;
+  for(let i=0;i<N;i++){
+    if(!alive[i]){ dummy.position.set(0,-9999,0); dummy.scale.setScalar(0.0001);
+      dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); continue; }
+    dummy.position.set(pos[i*3],pos[i*3+1],pos[i*3+2]);
+    const vx=vel[i*3],vy=vel[i*3+1],vz=vel[i*3+2];
+    if(vx*vx+vy*vy+vz*vz>1e-7){ dummy.lookAt(pos[i*3]+vx,pos[i*3+1]+vy,pos[i*3+2]+vz); }
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); drawn++;
+  }
+  mesh.count = N;
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------------------
+let last = performance.now();
+function loop(ts, frame){
+  const dt = Math.min(0.033, (ts - last)/1000 || 0.016); last = ts;
+
+  // AR hit-test -> reticle
+  if(mode==='ar' && frame){
+    const session = renderer.xr.getSession();
+    if(!hitTestRequested){
+      hitTestRequested = true;
+      session.requestReferenceSpace('viewer').then(ref=>{
+        session.requestHitTestSource({ space: ref }).then(src=> hitTestSource = src);
+      });
+      renderer.xr.getReferenceSpace && (xrRefSpace = renderer.xr.getReferenceSpace());
+      session.addEventListener('end', ()=>{ hitTestRequested=false; hitTestSource=null; });
+    }
+    if(hitTestSource && !placed){
+      const refSpace = renderer.xr.getReferenceSpace();
+      const results = frame.getHitTestResults(hitTestSource);
+      if(results.length){
+        const pose = results[0].getPose(refSpace);
+        reticle.visible = true;
+        reticle.matrix.fromArray(pose.transform.matrix);
+      } else { reticle.visible = false; }
+    }
+  }
+
+  if(placed || mode==='preview'){ step(dt); render(); }
+  if(mode==='preview'){ controls.update(); swarmRoot.rotation.y += dt*0.08; }
+  renderer.render(scene, camera);
+}
+
+// ---------------------------------------------------------------------------
+// UI
+function setHUD(){
+  document.getElementById('expName').textContent = ({
+    flocking:'Flocking', rendezvous:'Rendezvous', formation:'Formation',
+    disperse:'Dispersion (coverage)', rescue:'Search & Rescue'})[behaviour];
+  document.querySelectorAll('[data-b]').forEach(c=>c.classList.toggle('active', c.dataset.b===behaviour));
+  const jc = document.getElementById('jamChip'); if(jc) jc.classList.toggle('active', jammed);
+}
+
+function updateMetric(){
+  const m = document.getElementById('metric');
+  const live = alive.reduce((a,b)=>a+b,0);
+  if(behaviour==='rescue'){
+    m.textContent = `${live} robots · found ${found}/${survivors?survivors.length:0}`;
+  } else {
+    m.textContent = `${live} robots · ø ${(window.__conn||0).toFixed(1)} neighbours`;
+  }
+}
+setInterval(updateMetric, 300);
+
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1;
+  clearTimeout(el._t); el._t=setTimeout(()=>el.style.opacity=0, 1400); }
+
+function buildUI(){
+  const exps = [
+    ['flocking','Flock'],['rendezvous','Rendezvous'],['formation','Formation'],
+    ['disperse','Coverage'],['rescue','Rescue']
+  ];
+  const rowExp = document.getElementById('rowExp');
+  exps.forEach(([b,label])=>{
+    const c=document.createElement('div'); c.className='chip'; c.dataset.b=b; c.textContent=label;
+    c.onclick=()=>{ behaviour=b; applyColor(); activate(); toast(label); };
+    rowExp.appendChild(c);
+  });
+  const rowFx = document.getElementById('rowFx');
+  const kill=document.createElement('div'); kill.className='chip warn'; kill.textContent='Kill 20%';
+  kill.onclick=()=>{ let live=[]; for(let i=0;i<N;i++) if(alive[i]) live.push(i);
+    let k=Math.round(live.length*0.2); while(k-->0){ const r=(Math.random()*live.length)|0; alive[live[r]]=0; live.splice(r,1);} toast('Robots down'); };
+  const jam=document.createElement('div'); jam.className='chip warn'; jam.id='jamChip'; jam.textContent='Jam comms';
+  jam.onclick=()=>{ jammed=!jammed; jam.classList.toggle('active',jammed); toast(jammed?'Comms jammed':'Comms restored'); };
+  const reset=document.createElement('div'); reset.className='chip'; reset.textContent='Reset';
+  reset.onclick=()=>{ resetSwarm(); toast('Swarm reset'); };
+  const exit=document.createElement('div'); exit.className='chip'; exit.id='exit'; exit.textContent='Exit';
+  exit.onclick=()=>{ const s=renderer.xr.getSession(); if(s) s.end(); };
+  [kill,jam,reset,exit].forEach(c=>rowFx.appendChild(c));
+  setHUD();
+}
+
+// ---------------------------------------------------------------------------
+async function checkSupport(){
+  const note = document.getElementById('note');
+  if(!('xr' in navigator)){
+    note.innerHTML = '⚠️ This browser has no WebXR. On Android use <b>Chrome</b>. On a laptop, use <b>Preview</b>.';
+    document.getElementById('startAR').style.opacity=.5;
+    return;
+  }
+  try{
+    const ok = await navigator.xr.isSessionSupported('immersive-ar');
+    if(!ok){ note.innerHTML='ℹ️ AR not available on this device/browser — tap <b>Preview</b> to see it on screen. (Android Chrome + ARCore gives full AR.)';
+      document.getElementById('startAR').style.opacity=.5; }
+    else note.textContent = 'Tip: good lighting + a textured floor helps the phone lock on fast.';
+  }catch(e){ note.textContent=''; }
+}
+
+document.getElementById('startPreview').onclick = ()=>{
+  mode='preview'; placed=false; controls.enabled=true;
+  document.getElementById('intro').style.display='none';
+  document.getElementById('ui').style.display='block';
+  document.getElementById('hint').style.display='none';
+  swarmRoot.position.set(0, 0, 0);
+};
+
+document.getElementById('startAR').onclick = async ()=>{
+  if(!('xr' in navigator)) { toast('No WebXR here — use Preview'); return; }
+  let session;
+  try{
+    const overlay = document.getElementById('ui');
+    // taps on the UI must not also fire an AR "select"
+    overlay.addEventListener('beforexrselect', e=>e.preventDefault());
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures:['hit-test'],
+      optionalFeatures:['dom-overlay','light-estimation'],
+      domOverlay:{ root: overlay }
+    });
+  }catch(err){ toast('Could not start AR: '+err.message); return; }
+
+  mode='ar'; placed=false; controls.enabled=false;
+  swarmRoot.visible=false;
+  document.getElementById('intro').style.display='none';
+  overlay.style.display='block';
+  document.getElementById('hint').style.display='block';
+
+  renderer.xr.setReferenceSpaceType('local');
+  await renderer.xr.setSession(session);
+
+  // place the swarm where the user taps
+  const onSelect = ()=>{
+    if(placed || !reticle.visible) return;
+    swarmRoot.position.setFromMatrixPosition(reticle.matrix);
+    swarmRoot.visible=true; placed=true; reticle.visible=false;
+    document.getElementById('hint').style.display='none';
+    resetSwarm();
+    toast('Swarm placed — walk around it');
+  };
+  session.addEventListener('select', onSelect);
+};
+</script>
+</body>
+</html>
