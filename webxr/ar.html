@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>SwarmLab AR — Live Camera</title>
+<title>SwarmLab AR — Autonomous Robot Swarm Laboratory</title>
 <style>
-  :root { --cyan:#19e6f2; --ink:#05080f; }
+  :root { --cyan:#19e6f2; --amber:#ffb454; --green:#6ee7b7; --ink:#05080f; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; overflow:hidden; background:#000;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#eaf6ff; }
@@ -18,7 +18,7 @@
       radial-gradient(900px 500px at 50% 120%, rgba(120,90,255,.18), transparent 60%), var(--ink); }
   #intro h1 { font-size:clamp(26px,7vw,46px); margin:0 0 6px; font-weight:800; letter-spacing:.5px;
     background:linear-gradient(90deg,#19e6f2,#8ab4ff,#b78cff); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #intro .sub { opacity:.78; font-size:clamp(13px,3.6vw,16px); max-width:560px; line-height:1.5; }
+  #intro .sub { opacity:.78; font-size:clamp(13px,3.6vw,16px); max-width:580px; line-height:1.5; }
   #intro .tag { margin-top:4px; font-size:12px; letter-spacing:3px; opacity:.5; text-transform:uppercase; }
   .btn { appearance:none; border:1px solid rgba(25,230,242,.5); border-radius:14px;
     background:linear-gradient(180deg, rgba(25,230,242,.22), rgba(25,230,242,.06));
@@ -28,15 +28,20 @@
   #note { margin-top:18px; font-size:12px; opacity:.65; max-width:470px; line-height:1.5; }
 
   #ui { position:fixed; inset:0; z-index:30; pointer-events:none; display:none; }
-  #hud { position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:12px; right:12px;
-    display:flex; gap:8px; justify-content:space-between; }
-  .pill { background:rgba(5,12,22,.55); border:1px solid rgba(25,230,242,.35); border-radius:999px;
-    padding:8px 14px; font-size:13px; font-weight:600; backdrop-filter:blur(8px); display:flex; gap:10px; align-items:center; }
-  .pill .dot { width:8px; height:8px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); }
-  #metric { font-variant-numeric:tabular-nums; opacity:.85; font-weight:500; }
-  #hint { position:absolute; left:50%; top:16%; transform:translateX(-50%); background:rgba(5,12,22,.6);
-    border:1px solid rgba(25,230,242,.35); border-radius:14px; padding:10px 16px; font-size:13px; text-align:center;
-    max-width:84vw; backdrop-filter:blur(8px); }
+  #top { position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:12px; right:12px; }
+  #hud { display:flex; gap:8px; justify-content:space-between; align-items:flex-start; }
+  .pill { background:rgba(5,12,22,.55); border:1px solid rgba(25,230,242,.35); border-radius:12px;
+    padding:8px 13px; font-size:13px; font-weight:650; backdrop-filter:blur(8px); display:flex; flex-direction:column; gap:3px; min-width:0; }
+  .pill .lab { font-size:10px; letter-spacing:1.5px; text-transform:uppercase; opacity:.6; font-weight:700; }
+  #bar { margin-top:8px; height:7px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden;
+    border:1px solid rgba(255,255,255,.12); }
+  #barFill { height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,var(--cyan),var(--green)); transition:width .3s; }
+  #legend { display:flex; gap:12px; justify-content:center; margin-top:8px; font-size:11px; opacity:.85; }
+  #legend span{ display:flex; align-items:center; gap:5px; }
+  #legend i{ width:9px;height:9px;border-radius:50%; display:inline-block; box-shadow:0 0 8px currentColor; }
+
+  #hint { position:absolute; left:50%; top:30%; transform:translateX(-50%); background:rgba(5,12,22,.6);
+    border:1px solid rgba(25,230,242,.35); border-radius:14px; padding:10px 16px; font-size:13px; text-align:center; max-width:84vw; backdrop-filter:blur(8px); }
   #dock { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
     padding:0 10px; display:flex; flex-direction:column; gap:8px; }
   .row { display:flex; gap:7px; justify-content:center; flex-wrap:wrap; pointer-events:auto; }
@@ -45,33 +50,42 @@
   .chip.active { border-color:var(--cyan); background:rgba(25,230,242,.22); box-shadow:0 0 16px rgba(25,230,242,.25); }
   .chip.warn { border-color:rgba(255,120,120,.5); }
   .chip.warn.active { background:rgba(255,90,90,.25); border-color:#ff8a8a; }
-  #toast { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 150px); transform:translateX(-50%);
-    background:rgba(5,12,22,.8); border:1px solid rgba(25,230,242,.4); padding:9px 14px; border-radius:10px; font-size:13px;
-    opacity:0; transition:opacity .3s; pointer-events:none; }
+  #toast { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 158px); transform:translateX(-50%);
+    background:rgba(5,12,22,.82); border:1px solid rgba(25,230,242,.4); padding:9px 14px; border-radius:10px; font-size:13px;
+    opacity:0; transition:opacity .3s; pointer-events:none; text-align:center; }
 </style>
 </head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
 
 <div id="intro">
-  <div class="tag">VR / AR Lab · Live Camera · build 2</div>
+  <div class="tag">VR / AR Lab · Autonomous Swarm · build 4</div>
   <h1>SwarmLab AR</h1>
-  <div class="sub">Hold your phone up and look around — the robot swarm floats in your room through the
-    live camera. Move and tilt the phone to see them working from any angle.</div>
+  <div class="sub">A live lab of autonomous robots that <b>collaborate on a real task</b> — hauling supplies
+    and building a structure together. Point your phone and watch them work around you. Then kill or jam
+    robots and watch the swarm adapt and still finish the job.</div>
   <button class="btn" id="startCam">Launch Camera AR</button>
   <button class="btn ghost" id="startPreview">No camera? Preview on screen</button>
   <div id="note">Works on any phone with a camera — no ARCore or special AR app needed.</div>
 </div>
 
 <div id="ui">
-  <div id="hud">
-    <div class="pill"><span class="dot"></span><span id="expName">Flocking</span></div>
-    <div class="pill"><span id="metric">—</span></div>
+  <div id="top">
+    <div id="hud">
+      <div class="pill"><span class="lab">Mission</span><span id="missName">Construction</span></div>
+      <div class="pill" style="text-align:right"><span class="lab">Progress</span><span id="metric">—</span></div>
+    </div>
+    <div id="bar"><div id="barFill"></div></div>
+    <div id="legend">
+      <span style="color:var(--cyan)"><i></i>seeking</span>
+      <span style="color:var(--amber)"><i></i>hauling</span>
+      <span style="color:var(--green)"><i></i>returning</span>
+    </div>
   </div>
   <div id="hint">Look around with your phone to find the swarm. Tap <b>Recenter</b> to bring it in front of you.</div>
   <div id="toast"></div>
   <div id="dock">
-    <div class="row" id="rowExp"></div>
+    <div class="row" id="rowMission"></div>
     <div class="row" id="rowFx"></div>
   </div>
 </div>
@@ -86,250 +100,368 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 
-// ---------------------------------------------------------------------------
-// SwarmLab "magic window" AR — live camera as the background + the phone's
-// gyroscope to look around a 3D robot swarm. No WebXR, no ARCore: just
-// getUserMedia + deviceorientation, so it runs on essentially any phone.
-// ---------------------------------------------------------------------------
-const N=240, R=0.6, MAXSPEED=0.28, MAXFORCE=0.9, NEIGH=0.16, AGENT=0.032;
-const DIST=1.4;  // how far in front of you the swarm floats (metres)
-let didAutoCenter=false;
+// ===========================================================================
+// SwarmLab AR — autonomous robots that collaborate on a task, viewed as a
+// "magic window" (live camera + gyroscope). Two missions:
+//   • Construction — haul blocks from depots and build a stepped pyramid.
+//   • Search & Rescue — find scattered survivors and carry them to the safe pad.
+// Each robot runs a small state machine (SEEK -> HAUL -> RETURN); the structure
+// and the rescue count are shared state, so the swarm self-organises and keeps
+// finishing the job even as robots are killed or their comms are jammed.
+// ===========================================================================
+const N=100;                 // robots
+const WORLD=0.62;            // play radius (metres, before the 1.35x root scale)
+const DIST=1.45;             // how far in front of you the lab floats
+const MS=0.42, MF=2.2;       // max speed / steering force
+const BODY=0.03;             // robot size
+const BLK=0.05;              // building-block size
 
-let renderer, scene, camera, controls, swarmRoot, mesh, dummy=new THREE.Object3D();
-let mode='menu';                 // menu | live | preview
-let orient={alpha:0,beta:0,gamma:0, has:false};
-let screenAngle=0;
+let renderer, scene, camera, controls, lab, dummy=new THREE.Object3D(), tmp=new THREE.Vector3();
+let mode='menu', didAutoCenter=false;
+let orient={alpha:0,beta:0,gamma:0,has:false}, screenAngle=0;
 
+// robot state arrays
 const pos=new Float32Array(N*3), vel=new Float32Array(N*3), alive=new Uint8Array(N);
-let jammed=false, behaviour='flocking', color=new THREE.Color();
-const PAL={flocking:0x19e6f2,rendezvous:0xffd166,formation:0xb78cff,disperse:0x6ee7b7,rescue:0xff6b6b};
-let slots=null, survivors=null, found=0;
+const st=new Uint8Array(N);          // 0 SEEK, 1 HAUL, 2 RETURN
+const job=new Int16Array(N);         // depot idx (SEEK) / slot or survivor idx (HAUL)
+const bob=new Float32Array(N);       // hover phase
+let jamT=0;                          // comms-jam timer
+
+// meshes
+let robotMesh, payloadMesh, builtMesh, survMesh;
+let mission='construction', progress=0, goal=1;
+
+// scene furniture rebuilt per mission
+let depots=[], slots=[], survivors=[], safePad=null, buildLight=null;
+const COL={ seek:new THREE.Color(0x19e6f2), haul:new THREE.Color(0xffb454), ret:new THREE.Color(0x6ee7b7), dead:new THREE.Color(0x24303a) };
 
 init();
 
 function init(){
   scene=new THREE.Scene();
-  camera=new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 50);
+  camera=new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 60);
 
   renderer=new THREE.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.setClearColor(0x000000, 0);           // transparent -> camera shows through
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setClearColor(0x000000,0);
   renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
   document.body.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xbfe9ff,0x101828,1.2));
-  const d=new THREE.DirectionalLight(0xffffff,1.3); d.position.set(1,2,1); scene.add(d);
+  scene.add(new THREE.HemisphereLight(0xbfe9ff,0x0b1420,1.1));
+  const key=new THREE.DirectionalLight(0xffffff,1.1); key.position.set(0.6,1.4,0.8); scene.add(key);
+  const rim=new THREE.DirectionalLight(0x3bc9ff,0.8); rim.position.set(-0.8,0.4,-0.6); scene.add(rim);
 
-  swarmRoot=new THREE.Group(); swarmRoot.position.set(0,0,-DIST); swarmRoot.scale.setScalar(1.35); scene.add(swarmRoot);
+  lab=new THREE.Group(); lab.position.set(0,0,-DIST); lab.scale.setScalar(1.35); scene.add(lab);
 
-  const geo=new THREE.CapsuleGeometry(AGENT*0.5, AGENT*1.4, 4, 8); geo.rotateX(Math.PI/2);
-  const mat=new THREE.MeshStandardMaterial({color:0xffffff, emissive:0x19e6f2, emissiveIntensity:2.6, roughness:.3, metalness:.1});
-  mat.toneMapped=false;   // keep the glow bright over a lit camera feed
-  mesh=new THREE.InstancedMesh(geo, mat, N); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(N*3),3);
-  swarmRoot.add(mesh);
-
-  const ring=new THREE.Mesh(new THREE.RingGeometry(R*0.98,R*1.04,64),
-    new THREE.MeshBasicMaterial({color:0x19e6f2, transparent:true, opacity:.3, side:THREE.DoubleSide}));
-  ring.rotation.x=-Math.PI/2; ring.position.y=-R*0.6; swarmRoot.add(ring);
+  buildEnvironment();
+  buildRobots();
 
   controls=new OrbitControls(camera, renderer.domElement);
   controls.target.set(0,0,-DIST); controls.enableDamping=true; controls.enabled=false;
 
-  resetSwarm(); buildUI();
+  setMission('construction');
+  buildUI();
+
   addEventListener('resize', onResize); onResize();
-  addEventListener('deviceorientation', e=>{
-    if(e.alpha==null) return;
-    orient.alpha=THREE.MathUtils.degToRad(e.alpha);
-    orient.beta =THREE.MathUtils.degToRad(e.beta||0);
-    orient.gamma=THREE.MathUtils.degToRad(e.gamma||0);
-    orient.has=true;
-  }, true);
-  screenAngle = (screen.orientation && screen.orientation.angle || 0) * Math.PI/180;
+  addEventListener('deviceorientation', e=>{ if(e.alpha==null) return;
+    orient.alpha=THREE.MathUtils.degToRad(e.alpha); orient.beta=THREE.MathUtils.degToRad(e.beta||0);
+    orient.gamma=THREE.MathUtils.degToRad(e.gamma||0); orient.has=true; }, true);
+  screenAngle=((screen.orientation&&screen.orientation.angle)||0)*Math.PI/180;
   renderer.setAnimationLoop(loop);
 }
 function onResize(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
 
-// ---- swarm sim (same model as the desktop Unity lab) ----------------------
-function resetSwarm(){
-  for(let i=0;i<N;i++){
-    const d=Math.cbrt(Math.random())*R*0.8, u=Math.random()*2-1, th=Math.random()*Math.PI*2, s=Math.sqrt(1-u*u);
-    pos[i*3]=s*Math.cos(th)*d; pos[i*3+1]=u*d*0.8; pos[i*3+2]=s*Math.sin(th)*d;
-    vel[i*3]=(Math.random()*2-1)*MAXSPEED*0.4; vel[i*3+1]=(Math.random()*2-1)*MAXSPEED*0.2; vel[i*3+2]=(Math.random()*2-1)*MAXSPEED*0.4;
-    alive[i]=1;
+// ---- static environment: ground pad + grid rings --------------------------
+function buildEnvironment(){
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(WORLD*1.08,64),
+    new THREE.MeshBasicMaterial({color:0x07121d, transparent:true, opacity:.55}));
+  disc.rotation.x=-Math.PI/2; disc.position.y=-0.001; lab.add(disc);
+  for(let k=1;k<=4;k++){
+    const r=WORLD*1.05*k/4;
+    const ring=new THREE.Mesh(new THREE.RingGeometry(r*0.992,r*1.008,72),
+      new THREE.MeshBasicMaterial({color:0x19e6f2, transparent:true, opacity:.18, side:THREE.DoubleSide}));
+    ring.rotation.x=-Math.PI/2; lab.add(ring);
   }
-  jammed=false; applyColor(); activate();
-}
-function applyColor(){
-  const base=new THREE.Color(PAL[behaviour]||0x19e6f2); mesh.material.emissive.copy(base);
-  for(let i=0;i<N;i++){ color.copy(base); color.toArray(mesh.instanceColor.array,i*3); }
-  mesh.instanceColor.needsUpdate=true;
-}
-function activate(){
-  slots=null; survivors=null; found=0;
-  if(behaviour==='formation'){ slots=new Float32Array(N*3);
-    for(let i=0;i<N;i++){ const y=1-(i/(N-1))*2, r=Math.sqrt(1-y*y), ph=i*2.399963;
-      slots[i*3]=Math.cos(ph)*r*R*0.75; slots[i*3+1]=y*R*0.55; slots[i*3+2]=Math.sin(ph)*r*R*0.75; } }
-  if(behaviour==='rescue'){ survivors=[]; for(let k=0;k<10;k++){ const d=Math.random()*R*0.8,a=Math.random()*Math.PI*2;
-    survivors.push({x:Math.cos(a)*d,y:-R*0.4,z:Math.sin(a)*d,hit:false}); } }
-  setHUD();
-}
-function step(dt){
-  const r2=NEIGH*NEIGH; let cx=0,cy=0,cz=0,ca=0;
-  for(let i=0;i<N;i++){ if(!alive[i])continue; cx+=pos[i*3];cy+=pos[i*3+1];cz+=pos[i*3+2];ca++; }
-  if(ca>0){cx/=ca;cy/=ca;cz/=ca;}
-  let conn=0;
-  for(let i=0;i<N;i++){
-    if(!alive[i])continue;
-    const ix=pos[i*3],iy=pos[i*3+1],iz=pos[i*3+2]; let fx=0,fy=0,fz=0;
-    if(!jammed && (behaviour==='flocking'||behaviour==='disperse')){
-      let sx=0,sy=0,sz=0,ax=0,ay=0,az=0,hx=0,hy=0,hz=0,n=0;
-      for(let j=0;j<N;j++){ if(j===i||!alive[j])continue;
-        const dx=ix-pos[j*3],dy=iy-pos[j*3+1],dz=iz-pos[j*3+2],d2=dx*dx+dy*dy+dz*dz;
-        if(d2<r2&&d2>1e-8){ const d=Math.sqrt(d2); sx+=dx/d;sy+=dy/d;sz+=dz/d;
-          ax+=vel[j*3];ay+=vel[j*3+1];az+=vel[j*3+2]; hx+=pos[j*3];hy+=pos[j*3+1];hz+=pos[j*3+2]; n++; } }
-      conn+=n;
-      if(n>0){ if(behaviour==='disperse'){ fx+=sx*3.2;fy+=sy*3.2;fz+=sz*3.2; }
-        else { fx+=sx*1.7;fy+=sy*1.7;fz+=sz*1.7; fx+=(ax/n)*0.9;fy+=(ay/n)*0.9;fz+=(az/n)*0.9;
-          fx+=((hx/n)-ix)*1.1;fy+=((hy/n)-iy)*1.1;fz+=((hz/n)-iz)*1.1; } }
-    } else if(behaviour==='rendezvous'){
-      fx+=(cx-ix)*1.6;fy+=(cy-iy)*1.6;fz+=(cz-iz)*1.6;
-      for(let j=0;j<N;j++){ if(j===i||!alive[j])continue; const dx=ix-pos[j*3],dy=iy-pos[j*3+1],dz=iz-pos[j*3+2],d2=dx*dx+dy*dy+dz*dz;
-        if(d2<(AGENT*2)*(AGENT*2)&&d2>1e-8){const d=Math.sqrt(d2);fx+=dx/d*0.6;fy+=dy/d*0.6;fz+=dz/d*0.6;conn++;} }
-    } else if(behaviour==='formation'){ fx+=(slots[i*3]-ix)*2.4;fy+=(slots[i*3+1]-iy)*2.4;fz+=(slots[i*3+2]-iz)*2.4; }
-    else if(behaviour==='rescue'){
-      let best=-1,bd=1e9; for(let k=0;k<survivors.length;k++){const s=survivors[k];if(s.hit)continue;
-        const dx=s.x-ix,dy=s.y-iy,dz=s.z-iz,d2=dx*dx+dy*dy+dz*dz; if(d2<bd){bd=d2;best=k;}}
-      if(best>=0){const s=survivors[best]; fx+=(s.x-ix)*1.8;fy+=(s.y-iy)*1.8;fz+=(s.z-iz)*1.8;
-        if(bd<(AGENT*2.5)*(AGENT*2.5))s.hit=true; }
-      else { fx+=(cx-ix)*0.8;fy+=(cy-iy)*0.8;fz+=(cz-iz)*0.8; }
-      for(let j=0;j<N;j++){ if(j===i||!alive[j])continue; const dx=ix-pos[j*3],dy=iy-pos[j*3+1],dz=iz-pos[j*3+2],d2=dx*dx+dy*dy+dz*dz;
-        if(d2<(AGENT*3)*(AGENT*3)&&d2>1e-8){const d=Math.sqrt(d2);fx+=dx/d*0.7;fy+=dy/d*0.7;fz+=dz/d*0.7;} }
-    }
-    const dist=Math.sqrt(ix*ix+iy*iy+iz*iz);
-    if(dist>R){const k=(dist-R)*6; fx-=ix/dist*k;fy-=iy/dist*k;fz-=iz/dist*k;}
-    const fm=Math.hypot(fx,fy,fz); if(fm>MAXFORCE){const s=MAXFORCE/fm;fx*=s;fy*=s;fz*=s;}
-    vel[i*3]+=fx*dt;vel[i*3+1]+=fy*dt;vel[i*3+2]+=fz*dt;
-    const sp=Math.hypot(vel[i*3],vel[i*3+1],vel[i*3+2]); if(sp>MAXSPEED){const s=MAXSPEED/sp;vel[i*3]*=s;vel[i*3+1]*=s;vel[i*3+2]*=s;}
-    pos[i*3]+=vel[i*3]*dt;pos[i*3+1]+=vel[i*3+1]*dt;pos[i*3+2]+=vel[i*3+2]*dt;
-  }
-  if(behaviour==='rescue') found=survivors.filter(s=>s.hit).length;
-  window.__conn = ca>0?conn/ca:0;
-}
-function render(){
-  for(let i=0;i<N;i++){
-    if(!alive[i]){ dummy.position.set(0,-9999,0); dummy.scale.setScalar(1e-4); dummy.updateMatrix(); mesh.setMatrixAt(i,dummy.matrix); continue; }
-    dummy.position.set(pos[i*3],pos[i*3+1],pos[i*3+2]);
-    const vx=vel[i*3],vy=vel[i*3+1],vz=vel[i*3+2];
-    if(vx*vx+vy*vy+vz*vz>1e-7) dummy.lookAt(pos[i*3]+vx,pos[i*3+1]+vy,pos[i*3+2]+vz);
-    dummy.scale.setScalar(1); dummy.updateMatrix(); mesh.setMatrixAt(i,dummy.matrix);
-  }
-  mesh.count=N; mesh.instanceMatrix.needsUpdate=true;
+  // soft light over the build site for drama
+  buildLight=new THREE.PointLight(0x9fe9ff, 1.4, WORLD*2.2, 2.0); buildLight.position.set(0,WORLD*0.5,0); lab.add(buildLight);
 }
 
-// ---- gyroscope -> camera orientation (the classic formula) ----------------
-const zee=new THREE.Vector3(0,0,1), q0=new THREE.Quaternion(), q1=new THREE.Quaternion(-Math.sqrt(0.5),0,0,Math.sqrt(0.5)), eu=new THREE.Euler();
-function applyGyro(){
-  eu.set(orient.beta, orient.alpha, -orient.gamma, 'YXZ');
-  camera.quaternion.setFromEuler(eu);
-  camera.quaternion.multiply(q1);
-  camera.quaternion.multiply(q0.setFromAxisAngle(zee, -screenAngle));
+// ---- robot instanced mesh (merged body + sensor dome) ---------------------
+function buildRobots(){
+  const body=new THREE.BoxGeometry(BODY*0.9, BODY*0.5, BODY*1.4);
+  const dome=new THREE.SphereGeometry(BODY*0.36, 10, 8); dome.translate(0, BODY*0.32, BODY*0.15);
+  const fin =new THREE.BoxGeometry(BODY*1.5, BODY*0.12, BODY*0.4); // wing/rotor bar
+  const g=BGU.mergeGeometries([body,dome,fin], false);
+  const m=new THREE.MeshStandardMaterial({ color:0xdfefff, emissive:0x19e6f2, emissiveIntensity:1.5, roughness:.35, metalness:.2 });
+  m.toneMapped=false;
+  robotMesh=new THREE.InstancedMesh(g, m, N); robotMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  robotMesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(N*3),3);
+  robotMesh.frustumCulled=false; lab.add(robotMesh);
+
+  // payload cubes (shown only while a robot is hauling)
+  const pm=new THREE.MeshStandardMaterial({ color:0xffd9a0, emissive:0xffb454, emissiveIntensity:1.6, roughness:.4 }); pm.toneMapped=false;
+  payloadMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(BLK*0.7,BLK*0.7,BLK*0.7), pm, N);
+  payloadMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); payloadMesh.frustumCulled=false; lab.add(payloadMesh);
 }
+
+// ===========================================================================
+// Missions
+// ===========================================================================
+function clearFurniture(){
+  depots.forEach(d=>lab.remove(d.mesh)); depots=[];
+  if(safePad){ lab.remove(safePad); safePad=null; }
+  if(builtMesh){ lab.remove(builtMesh); builtMesh.geometry.dispose(); builtMesh=null; }
+  if(survMesh){ lab.remove(survMesh); survMesh.geometry.dispose(); survMesh=null; }
+  slots=[]; survivors=[];
+}
+
+function setMission(name){
+  mission=name; clearFurniture(); progress=0; jamT=0;
+
+  // scatter robots around the ring, idle
+  for(let i=0;i<N;i++){
+    const a=Math.random()*Math.PI*2, r=WORLD*(0.5+Math.random()*0.45);
+    pos[i*3]=Math.cos(a)*r; pos[i*3+1]=BODY*0.6+Math.random()*WORLD*0.2; pos[i*3+2]=Math.sin(a)*r;
+    vel[i*3]=0; vel[i*3+1]=0; vel[i*3+2]=0; alive[i]=1; st[i]=0; job[i]=-1; bob[i]=Math.random()*6.28;
+  }
+
+  if(name==='construction'){
+    // 3 supply depots around the edge
+    for(let k=0;k<3;k++){
+      const a=k/3*Math.PI*2 + 0.4, r=WORLD*0.92;
+      const mesh=new THREE.Group();
+      const pad=new THREE.Mesh(new THREE.CylinderGeometry(BLK*1.3,BLK*1.5,BLK*0.3,16),
+        new THREE.MeshStandardMaterial({color:0x123042, emissive:0x1a6b8a, emissiveIntensity:.8}));
+      pad.position.set(Math.cos(a)*r, BLK*0.15, Math.sin(a)*r); mesh.add(pad);
+      // a little decorative stack of supplies
+      const sm=new THREE.MeshStandardMaterial({color:0xffd9a0, emissive:0xffb454, emissiveIntensity:.9}); sm.toneMapped=false;
+      for(let s=0;s<3;s++){ const b=new THREE.Mesh(new THREE.BoxGeometry(BLK*.8,BLK*.8,BLK*.8), sm);
+        b.position.set(Math.cos(a)*r, BLK*0.5+s*BLK*0.85, Math.sin(a)*r); mesh.add(b); }
+      lab.add(mesh); depots.push({x:Math.cos(a)*r, z:Math.sin(a)*r, mesh});
+    }
+    // stepped pyramid slots (bottom layers fill first => it grows upward)
+    const base=6;
+    for(let l=0;l<base;l++){ const g=base-l, off=(g-1)/2;
+      for(let a=0;a<g;a++) for(let b=0;b<g;b++){
+        slots.push({x:(a-off)*BLK, y:(l+0.5)*BLK, z:(b-off)*BLK, filled:false, dz:l});
+      }
+    }
+    slots.sort((p,q)=> p.dz-q.dz || (p.x*p.x+p.z*p.z)-(q.x*q.x+q.z*q.z)); // bottom & centre first
+    goal=slots.length;
+    const bm=new THREE.MeshStandardMaterial({ color:0xffe3c0, emissive:0xff8a3c, emissiveIntensity:1.15, roughness:.5, metalness:.1 }); bm.toneMapped=false;
+    builtMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(BLK*0.94,BLK*0.94,BLK*0.94), bm, goal);
+    builtMesh.frustumCulled=false;
+    builtMesh.count=goal; for(let i=0;i<goal;i++){ dummy.position.set(0,-99,0); dummy.scale.setScalar(1e-4); dummy.updateMatrix(); builtMesh.setMatrixAt(i,dummy.matrix); }
+    builtMesh.instanceMatrix.needsUpdate=true; lab.add(builtMesh);
+    for(let i=0;i<N;i++){ st[i]=0; job[i]=nearestDepot(i); }
+  }
+  else if(name==='rescue'){
+    // safe pad at centre
+    safePad=new THREE.Mesh(new THREE.CylinderGeometry(WORLD*0.2,WORLD*0.22,0.004,40),
+      new THREE.MeshBasicMaterial({color:0x6ee7b7, transparent:true, opacity:.4}));
+    safePad.position.y=0.002; lab.add(safePad);
+    const M=16; survivors=[];
+    const sm=new THREE.MeshStandardMaterial({ color:0xffd2d2, emissive:0xff5b6b, emissiveIntensity:1.8, roughness:.4 }); sm.toneMapped=false;
+    survMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(BLK*0.5,10,8), sm, M);
+    for(let k=0;k<M;k++){ const a=Math.random()*Math.PI*2, r=WORLD*(0.55+Math.random()*0.4);
+      survivors.push({x:Math.cos(a)*r, z:Math.sin(a)*r, active:true, taken:-1}); }
+    survMesh.frustumCulled=false; survMesh.count=M; lab.add(survMesh);
+    goal=M;
+    for(let i=0;i<N;i++){ st[i]=0; job[i]=-1; }
+  }
+  setHUD();
+}
+
+function nearestDepot(i){ let b=0,bd=1e9; for(let d=0;d<depots.length;d++){ const dx=pos[i*3]-depots[d].x, dz=pos[i*3+2]-depots[d].z, s=dx*dx+dz*dz; if(s<bd){bd=s;b=d;} } return b; }
+function nearestEmptySlot(i){ let b=-1,bd=1e9; for(let s=0;s<slots.length;s++){ if(slots[s].filled)continue; const dx=pos[i*3]-slots[s].x, dy=pos[i*3+1]-slots[s].y, dz=pos[i*3+2]-slots[s].z, d=dx*dx+dy*dy+dz*dz; if(d<bd){bd=d;b=s;} } return b; }
+function nearestSurvivor(i){ let b=-1,bd=1e9; for(let s=0;s<survivors.length;s++){ const v=survivors[s]; if(!v.active)continue; const dx=pos[i*3]-v.x, dz=pos[i*3+2]-v.z, d=dx*dx+dz*dz; if(d<bd){bd=d;b=s;} } return b; }
+
+// ---- per-frame task logic + motion ----------------------------------------
+const HAUL_CAP=20;   // max robots in the build zone at once (prevents gridlock)
+function step(dt){
+  if(jamT>0) jamT-=dt;
+  const jam = jamT>0;
+  let haulers=0; for(let i=0;i<N;i++) if(alive[i]&&st[i]===1) haulers++;
+  for(let i=0;i<N;i++){
+    if(!alive[i]) continue;
+    const ix=pos[i*3], iy=pos[i*3+1], iz=pos[i*3+2];
+    let tx=ix, ty=iy, tz=iz;
+    const PRdepot=0.2, PRslot=0.17, PRsurv=0.14;  // generous pickup zones
+    let sepScale = (st[i]===1)?0.2:1;              // haulers barely separate so they can settle into slots
+
+    // ----- choose target from state/mission -----
+    if(mission==='construction'){
+      if(st[i]===0){ const d=depots[job[i]]||depots[nearestDepot(i)]; tx=d.x; ty=BODY*0.8; tz=d.z;
+        if(dist2(ix,iz,d.x,d.z)<PRdepot*PRdepot){ sepScale=0.25;
+          if(!jam && haulers<HAUL_CAP){ const sl=nearestEmptySlot(i); if(sl>=0){ job[i]=sl; st[i]=1; haulers++; } } }
+      } else if(st[i]===1){ let s=slots[job[i]];
+        if(!s || s.filled){ job[i]=nearestEmptySlot(i); s=slots[job[i]]; }
+        if(!s){ st[i]=2; }
+        else { tx=s.x; ty=s.y+BODY*0.4; tz=s.z; sepScale=0.15;
+          // deposit once the robot reaches the build site: the block snaps into
+          // its assigned slot and the robot peels off (no need to nail the exact cell).
+          if(!jam && (dist3(ix,iy,iz,s.x,s.y,s.z)<PRslot || dist2(ix,iz,0,0)<0.2*0.2)){ placeBlock(job[i]); st[i]=2; job[i]=-1; } }
+      } else { // RETURN: head back toward a depot, then seek again
+        const d=depots[nearestDepot(i)]; tx=d.x; ty=BODY*0.8; tz=d.z;
+        if(dist2(ix,iz,d.x,d.z)<(PRdepot*1.1)*(PRdepot*1.1)){ st[i]=0; job[i]=nearestDepot(i); }
+      }
+    } else { // rescue
+      if(st[i]===0){ if(job[i]<0 || !survivors[job[i]] || !survivors[job[i]].active) job[i]=nearestSurvivor(i);
+        const v=survivors[job[i]];
+        if(!v){ tx=0; ty=BODY; tz=0; } // all rescued -> idle at pad
+        else { tx=v.x; ty=BODY*0.8; tz=v.z;
+          if(dist2(ix,iz,v.x,v.z)<PRsurv*PRsurv){ sepScale=0.1; if(!jam){ v.active=false; st[i]=1; } } }
+      } else if(st[i]===1){ tx=0; ty=BODY*0.8; tz=0; sepScale=0.4;
+        if(dist2(ix,iz,0,0)<(WORLD*0.2)*(WORLD*0.2)){ progress++; st[i]=0; job[i]=-1; setHUD(); if(progress>=goal) celebrate(); }
+      }
+    }
+
+    // ----- arrival steering: steer toward a desired velocity that shrinks to
+    //        zero at the target, so robots brake and settle instead of orbiting.
+    let dx=tx-ix, dy=ty-iy, dz=tz-iz; const dl=Math.hypot(dx,dy,dz)||1;
+    const slow=0.18, spd=MS*Math.min(1, dl/slow);
+    let desx=dx/dl*spd, desy=dy/dl*spd, desz=dz/dl*spd;
+    let ax=(desx-vel[i*3])*7, ay=(desy-vel[i*3+1])*7, az=(desz-vel[i*3+2])*7;
+    if(jam){ ax=(Math.random()*2-1)*MF; ay=(Math.random()*2-1)*MF*0.3; az=(Math.random()*2-1)*MF; }
+
+    // light separation from neighbours so they don't overlap (sampled, capped)
+    let sx=0,sz=0,sc=0;
+    for(let j=i+1<N?i+1:0, c=0; c<18; c++, j=(j+5)%N){ if(j===i||!alive[j])continue;
+      const ox=ix-pos[j*3], oz=iz-pos[j*3+2], d2=ox*ox+oz*oz;
+      if(d2<(BODY*1.3)*(BODY*1.3) && d2>1e-7){ const d=Math.sqrt(d2); sx+=ox/d; sz+=oz/d; sc++; } }
+    if(sc>0){ let sm=Math.hypot(sx,sz)||1, cap=Math.min(sm, 2.0); ax+=sx/sm*cap*MF*0.3*sepScale; az+=sz/sm*cap*MF*0.3*sepScale; }
+
+    vel[i*3]+=ax*dt; vel[i*3+1]+=ay*dt; vel[i*3+2]+=az*dt;
+    // keep them above the floor and inside the arena
+    if(iy<BODY*0.6) vel[i*3+1]+=(BODY*0.6-iy)*6;
+    const rr=Math.hypot(ix,iz); if(rr>WORLD*1.05){ vel[i*3]-=ix/rr*MF*dt*3; vel[i*3+2]-=iz/rr*MF*dt*3; }
+    const sp=Math.hypot(vel[i*3],vel[i*3+1],vel[i*3+2]); if(sp>MS){ const s=MS/sp; vel[i*3]*=s; vel[i*3+1]*=s; vel[i*3+2]*=s; }
+    pos[i*3]+=vel[i*3]*dt; pos[i*3+1]+=vel[i*3+1]*dt; pos[i*3+2]+=vel[i*3+2]*dt;
+    bob[i]+=dt*6;
+  }
+  if(buildLight) buildLight.intensity=1.2+Math.sin(performance.now()*0.003)*0.3;
+}
+
+function dist2(ax,az,bx,bz){ const dx=ax-bx,dz=az-bz; return dx*dx+dz*dz; }
+function dist3(ax,ay,az,bx,by,bz){ return Math.hypot(ax-bx,ay-by,az-bz); }
+
+function placeBlock(slotIdx){
+  const s=slots[slotIdx]; if(!s||s.filled) return; s.filled=true; progress++;
+  dummy.position.set(s.x,s.y,s.z); dummy.rotation.set(0,0,0); dummy.scale.setScalar(1); dummy.updateMatrix();
+  builtMesh.setMatrixAt(slotIdx, dummy.matrix); builtMesh.instanceMatrix.needsUpdate=true;
+  setHUD(); if(progress>=goal) celebrate();
+}
+
+let celebrated=false;
+function celebrate(){ if(celebrated) return; celebrated=true;
+  toast(mission==='construction'?'✅ Structure complete!':'✅ All survivors rescued!');
+  setTimeout(()=>{ celebrated=false; setMission(mission); didAutoCenter=didAutoCenter; recenter(); }, 3500);
+}
+
+// ---- render instances ------------------------------------------------------
+function render(){
+  let pc=0;
+  for(let i=0;i<N;i++){
+    if(!alive[i]){ dummy.position.set(0,-99,0); dummy.scale.setScalar(1e-4); dummy.updateMatrix(); robotMesh.setMatrixAt(i,dummy.matrix); continue; }
+    const yb=pos[i*3+1]+Math.sin(bob[i])*BODY*0.12;
+    dummy.position.set(pos[i*3], yb, pos[i*3+2]);
+    const vx=vel[i*3],vy=vel[i*3+1],vz=vel[i*3+2];
+    if(vx*vx+vz*vz>1e-6) dummy.lookAt(pos[i*3]+vx, yb+vy, pos[i*3+2]+vz);
+    dummy.scale.setScalar(1); dummy.updateMatrix(); robotMesh.setMatrixAt(i,dummy.matrix);
+    const c = st[i]===1?COL.haul : st[i]===2?COL.ret : COL.seek; c.toArray(robotMesh.instanceColor.array, i*3);
+    // payload cube under hauling robots
+    if(st[i]===1){ dummy.position.set(pos[i*3], yb-BODY*0.5, pos[i*3+2]); dummy.scale.setScalar(1); dummy.updateMatrix(); payloadMesh.setMatrixAt(pc++, dummy.matrix); }
+  }
+  robotMesh.count=N; robotMesh.instanceMatrix.needsUpdate=true; robotMesh.instanceColor.needsUpdate=true;
+  payloadMesh.count=pc; payloadMesh.instanceMatrix.needsUpdate=true;
+
+  if(mission==='rescue' && survMesh){
+    for(let k=0;k<survivors.length;k++){ const v=survivors[k];
+      if(v.active){ dummy.position.set(v.x, BLK*0.5+Math.sin(performance.now()*0.004+k)*BLK*0.2, v.z); dummy.scale.setScalar(1); }
+      else { dummy.position.set(0,-99,0); dummy.scale.setScalar(1e-4); }
+      dummy.rotation.set(0,0,0); dummy.updateMatrix(); survMesh.setMatrixAt(k,dummy.matrix); }
+    survMesh.instanceMatrix.needsUpdate=true;
+  }
+}
+
+// ---- gyro -> camera --------------------------------------------------------
+const zee=new THREE.Vector3(0,0,1), q0=new THREE.Quaternion(), q1=new THREE.Quaternion(-Math.sqrt(0.5),0,0,Math.sqrt(0.5)), eu=new THREE.Euler();
+function applyGyro(){ eu.set(orient.beta, orient.alpha, -orient.gamma, 'YXZ');
+  camera.quaternion.setFromEuler(eu); camera.quaternion.multiply(q1); camera.quaternion.multiply(q0.setFromAxisAngle(zee,-screenAngle)); }
 
 let last=performance.now();
 function loop(ts){
   const dt=Math.min(0.033,(ts-last)/1000||0.016); last=ts;
   step(dt); render();
-  if(mode==='live' && orient.has){
-    applyGyro();
-    if(!didAutoCenter){ recenter(); didAutoCenter=true; }  // put swarm in front once we know where you're looking
-  }
+  if(mode==='live' && orient.has){ applyGyro(); if(!didAutoCenter){ recenter(); didAutoCenter=true; } }
   else if(mode==='preview'){ controls.update(); }
   renderer.render(scene,camera);
 }
 
-// ---- UI -------------------------------------------------------------------
+// ---- HUD / UI --------------------------------------------------------------
 function setHUD(){
-  document.getElementById('expName').textContent=({flocking:'Flocking',rendezvous:'Rendezvous',formation:'Formation',disperse:'Dispersion (coverage)',rescue:'Search & Rescue'})[behaviour];
-  document.querySelectorAll('[data-b]').forEach(c=>c.classList.toggle('active',c.dataset.b===behaviour));
+  document.getElementById('missName').textContent = mission==='construction'?'Construction':'Search & Rescue';
+  const m=document.getElementById('metric');
+  if(mission==='construction') m.textContent = `Built ${progress}/${goal} blocks`;
+  else m.textContent = `Rescued ${progress}/${goal}`;
+  document.getElementById('barFill').style.width = Math.round(progress/goal*100)+'%';
+  document.querySelectorAll('[data-m]').forEach(c=>c.classList.toggle('active', c.dataset.m===mission));
 }
-function updateMetric(){
-  const m=document.getElementById('metric'); const live=alive.reduce((a,b)=>a+b,0);
-  m.textContent = behaviour==='rescue' ? `${live} robots · found ${found}/${survivors?survivors.length:0}`
-    : `${live} robots · ø ${(window.__conn||0).toFixed(1)} neighbours`;
-}
-setInterval(updateMetric,300);
-function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1; clearTimeout(el._t); el._t=setTimeout(()=>el.style.opacity=0,1400); }
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1; clearTimeout(el._t); el._t=setTimeout(()=>el.style.opacity=0,1800); }
 
-function recenter(){
-  // place the swarm along the camera's current horizontal forward
-  const f=new THREE.Vector3(); camera.getWorldDirection(f); f.y=0;
-  if(f.lengthSq()<1e-6) f.set(0,0,-1); f.normalize();
-  swarmRoot.position.set(f.x*DIST, -0.1, f.z*DIST);
-  toast('Swarm centered');
-}
+function recenter(){ const f=new THREE.Vector3(); camera.getWorldDirection(f); f.y=0; if(f.lengthSq()<1e-6) f.set(0,0,-1); f.normalize();
+  lab.position.set(f.x*DIST, -0.15, f.z*DIST); toast('Lab centered in front of you'); }
 
 function buildUI(){
-  const exps=[['flocking','Flock'],['rendezvous','Rendezvous'],['formation','Formation'],['disperse','Coverage'],['rescue','Rescue']];
-  const rowExp=document.getElementById('rowExp');
-  exps.forEach(([b,label])=>{ const c=document.createElement('div'); c.className='chip'; c.dataset.b=b; c.textContent=label;
-    c.onclick=()=>{behaviour=b; applyColor(); activate(); toast(label);}; rowExp.appendChild(c); });
-  const rowFx=document.getElementById('rowFx');
-  const rc=document.createElement('div'); rc.className='chip'; rc.textContent='Recenter'; rc.onclick=recenter;
-  const kill=document.createElement('div'); kill.className='chip warn'; kill.textContent='Kill 20%';
-  kill.onclick=()=>{ let live=[]; for(let i=0;i<N;i++) if(alive[i])live.push(i); let k=Math.round(live.length*0.2);
-    while(k-->0){const r=(Math.random()*live.length)|0; alive[live[r]]=0; live.splice(r,1);} toast('Robots down'); };
-  const jam=document.createElement('div'); jam.className='chip warn'; jam.textContent='Jam comms';
-  jam.onclick=()=>{ jammed=!jammed; jam.classList.toggle('active',jammed); toast(jammed?'Comms jammed':'Comms restored'); };
-  const reset=document.createElement('div'); reset.className='chip'; reset.textContent='Reset'; reset.onclick=()=>{resetSwarm(); toast('Swarm reset');};
-  [rc,kill,jam,reset].forEach(c=>rowFx.appendChild(c));
-  setHUD();
+  const rm=document.getElementById('rowMission');
+  [['construction','🏗 Construction'],['rescue','🚁 Search & Rescue']].forEach(([m,label])=>{
+    const c=document.createElement('div'); c.className='chip'; c.dataset.m=m; c.textContent=label;
+    c.onclick=()=>{ celebrated=false; setMission(m); toast(label.replace(/^[^ ]+ /,'')+' mission'); }; rm.appendChild(c);
+  });
+  const rf=document.getElementById('rowFx');
+  const rc=document.createElement('div'); rc.className='chip'; rc.textContent='🎯 Recenter'; rc.onclick=recenter;
+  const kill=document.createElement('div'); kill.className='chip warn'; kill.textContent='💥 Kill 25%';
+  kill.onclick=()=>{ let live=[]; for(let i=0;i<N;i++) if(alive[i])live.push(i); let k=Math.round(live.length*0.25);
+    while(k-->0){ const r=(Math.random()*live.length)|0; alive[live[r]]=0; live.splice(r,1);} toast('Robots down — swarm reassigns'); };
+  const jam=document.createElement('div'); jam.className='chip warn'; jam.textContent='📡 Jam 6s';
+  jam.onclick=()=>{ jamT=6; toast('Comms jammed — robots scatter'); };
+  const reset=document.createElement('div'); reset.className='chip'; reset.textContent='🔄 Reset';
+  reset.onclick=()=>{ celebrated=false; setMission(mission); toast('Mission reset'); };
+  [rc,kill,jam,reset].forEach(c=>rf.appendChild(c));
 }
 
-// ---- start flows ----------------------------------------------------------
-async function enableOrientation(){
-  // iOS needs an explicit permission on a user gesture; Android does not.
-  try{
-    if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
-      const p=await DeviceOrientationEvent.requestPermission(); return p==='granted';
-    }
-  }catch(e){}
-  return true;
-}
+// ---- start flows -----------------------------------------------------------
+async function enableOrientation(){ try{
+  if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+    return (await DeviceOrientationEvent.requestPermission())==='granted'; } }catch(e){} return true; }
 
 document.getElementById('startPreview').onclick=()=>{
-  mode='preview'; controls.enabled=true; swarmRoot.position.set(0,0,-DIST); controls.target.set(0,0,-DIST);
-  camera.position.set(0,0,0);
-  document.getElementById('intro').style.display='none';
-  document.getElementById('ui').style.display='block';
+  mode='preview'; controls.enabled=true;
+  lab.position.set(0,-0.15,-DIST);
+  controls.target.set(0,-0.05,-DIST);
+  camera.position.set(0, 0.5, -DIST+0.95);   // 3/4 view looking down at the build
+  controls.update();
+  document.getElementById('intro').style.display='none'; document.getElementById('ui').style.display='block';
   document.getElementById('hint').style.display='none';
 };
-
 document.getElementById('startCam').onclick=async ()=>{
   const note=document.getElementById('note');
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ note.textContent='This browser can’t open the camera — tap Preview instead.'; return; }
+  if(!navigator.mediaDevices?.getUserMedia){ note.textContent='This browser can’t open the camera — tap Preview instead.'; return; }
   note.textContent='Starting camera… allow it when asked.';
-  let stream;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:'environment'} }, audio:false });
-  }catch(err){
-    note.innerHTML='⚠️ Couldn’t open the camera ('+(err.name||'error')+'). Allow camera for this site (tap the icon left of the address bar → Permissions → Camera → Allow), then retry — or tap Preview.';
-    return;
-  }
+  let stream; try{ stream=await navigator.mediaDevices.getUserMedia({ video:{facingMode:{ideal:'environment'}}, audio:false }); }
+  catch(err){ note.innerHTML='⚠️ Couldn’t open the camera ('+(err.name||'error')+'). Allow camera for this site (icon left of the address bar → Permissions → Camera → Allow), then retry — or tap Preview.'; return; }
   const v=document.getElementById('cam'); v.srcObject=stream; await v.play().catch(()=>{});
   await enableOrientation();
-
-  mode='live'; camera.position.set(0,0,0); didAutoCenter=false;
-  document.getElementById('intro').style.display='none';
-  document.getElementById('ui').style.display='block';
+  mode='live'; camera.position.set(0,0.05,0); didAutoCenter=false;
+  document.getElementById('intro').style.display='none'; document.getElementById('ui').style.display='block';
   document.getElementById('hint').style.display='block';
-  recenter();   // immediate best-guess; loop re-centers once the gyro reports
-  // If the phone never reports orientation (gyro blocked), still center on screen-forward.
-  setTimeout(()=>{ if(!didAutoCenter){ recenter(); } }, 1200);
-  setTimeout(()=>{ const h=document.getElementById('hint'); if(h) h.style.display='none'; }, 6000);
+  recenter();
+  setTimeout(()=>{ if(!didAutoCenter) recenter(); },1200);
+  setTimeout(()=>{ const h=document.getElementById('hint'); if(h) h.style.display='none'; },6500);
 };
 </script>
 </body>
