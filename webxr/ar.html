@@ -5,65 +5,94 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>SwarmLab AR — Autonomous Robot Swarm Laboratory</title>
 <style>
-  :root { --cyan:#19e6f2; --amber:#ffb454; --green:#6ee7b7; --ink:#05080f; }
+  :root { --cyan:#19e6f2; --amber:#ffb454; --green:#6ee7b7; --pink:#ff5bd6; --red:#ff5b6b; --ink:#05080f; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; overflow:hidden; background:#000;
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#eaf6ff; }
   #cam { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; background:#000; }
   canvas { position:fixed; inset:0; z-index:1; }
 
+  /* ---------- intro ---------- */
   #intro { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; text-align:center; padding:28px;
+    align-items:center; justify-content:center; text-align:center; padding:26px;
     background: radial-gradient(1200px 600px at 50% -10%, rgba(25,230,242,.18), transparent 60%),
       radial-gradient(900px 500px at 50% 120%, rgba(120,90,255,.18), transparent 60%), var(--ink); }
   #intro h1 { font-size:clamp(26px,7vw,46px); margin:0 0 6px; font-weight:800; letter-spacing:.5px;
     background:linear-gradient(90deg,#19e6f2,#8ab4ff,#b78cff); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #intro .sub { opacity:.78; font-size:clamp(13px,3.6vw,16px); max-width:580px; line-height:1.5; }
-  #intro .tag { margin-top:4px; font-size:12px; letter-spacing:3px; opacity:.5; text-transform:uppercase; }
+  #intro .sub { opacity:.78; font-size:clamp(13px,3.6vw,15px); max-width:580px; line-height:1.55; }
+  #intro .tag { margin-top:4px; font-size:11px; letter-spacing:3px; opacity:.5; text-transform:uppercase; }
+  #feats { display:flex; flex-wrap:wrap; gap:7px; justify-content:center; margin-top:16px; max-width:540px; }
+  #feats span { font-size:11px; padding:6px 11px; border-radius:99px; border:1px solid rgba(25,230,242,.3);
+    background:rgba(25,230,242,.08); white-space:nowrap; }
   .btn { appearance:none; border:1px solid rgba(25,230,242,.5); border-radius:14px;
     background:linear-gradient(180deg, rgba(25,230,242,.22), rgba(25,230,242,.06));
-    color:#eaffff; font-weight:700; font-size:16px; padding:14px 26px; margin-top:24px; cursor:pointer; backdrop-filter:blur(6px); }
+    color:#eaffff; font-weight:700; font-size:16px; padding:14px 26px; margin-top:22px; cursor:pointer; backdrop-filter:blur(6px); }
   .btn:active { transform:translateY(1px) scale(.99); }
   .btn.ghost { border-color:rgba(255,255,255,.25); background:linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.02)); margin-top:12px; font-size:14px; }
-  #note { margin-top:18px; font-size:12px; opacity:.65; max-width:470px; line-height:1.5; }
+  #note { margin-top:16px; font-size:12px; opacity:.65; max-width:470px; line-height:1.5; }
 
+  /* ---------- in-mission UI ---------- */
   #ui { position:fixed; inset:0; z-index:30; pointer-events:none; display:none; }
-  #top { position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:12px; right:12px; }
-  #hud { display:flex; gap:8px; justify-content:space-between; align-items:flex-start; }
-  .pill { background:rgba(5,12,22,.55); border:1px solid rgba(25,230,242,.35); border-radius:12px;
-    padding:8px 13px; font-size:13px; font-weight:650; backdrop-filter:blur(8px); display:flex; flex-direction:column; gap:3px; min-width:0; }
-  .pill .lab { font-size:10px; letter-spacing:1.5px; text-transform:uppercase; opacity:.6; font-weight:700; }
-  #bar { margin-top:8px; height:7px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden;
-    border:1px solid rgba(255,255,255,.12); }
+  #top { position:absolute; top:calc(env(safe-area-inset-top,0px) + 10px); left:10px; right:10px; }
+  #hud { display:flex; gap:7px; justify-content:space-between; align-items:stretch; }
+  .pill { background:rgba(5,12,22,.58); border:1px solid rgba(25,230,242,.32); border-radius:12px;
+    padding:7px 12px; font-size:13px; font-weight:650; backdrop-filter:blur(8px); display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .pill .lab { font-size:9px; letter-spacing:1.6px; text-transform:uppercase; opacity:.6; font-weight:700; }
+  #bar { margin-top:7px; height:7px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden; border:1px solid rgba(255,255,255,.12); }
   #barFill { height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,var(--cyan),var(--green)); transition:width .3s; }
-  #legend { display:flex; gap:12px; justify-content:center; margin-top:8px; font-size:11px; opacity:.85; }
+  #telemetry { display:flex; gap:12px; justify-content:center; margin-top:7px; font-size:11px; opacity:.9;
+    background:rgba(5,12,22,.45); border:1px solid rgba(255,255,255,.1); border-radius:99px; padding:5px 14px;
+    width:max-content; margin-left:auto; margin-right:auto; backdrop-filter:blur(6px); font-variant-numeric:tabular-nums; }
+  #legend { display:flex; gap:12px; justify-content:center; margin-top:6px; font-size:10.5px; opacity:.8; }
   #legend span{ display:flex; align-items:center; gap:5px; }
-  #legend i{ width:9px;height:9px;border-radius:50%; display:inline-block; box-shadow:0 0 8px currentColor; }
+  #legend i{ width:8px;height:8px;border-radius:50%; display:inline-block; box-shadow:0 0 8px currentColor; }
 
-  #hint { position:absolute; left:50%; top:30%; transform:translateX(-50%); background:rgba(5,12,22,.6);
+  #hint { position:absolute; left:50%; top:32%; transform:translateX(-50%); background:rgba(5,12,22,.6);
     border:1px solid rgba(25,230,242,.35); border-radius:14px; padding:10px 16px; font-size:13px; text-align:center; max-width:84vw; backdrop-filter:blur(8px); }
-  #dock { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
-    padding:0 10px; display:flex; flex-direction:column; gap:8px; }
-  .row { display:flex; gap:7px; justify-content:center; flex-wrap:wrap; pointer-events:auto; }
-  .chip { border:1px solid rgba(255,255,255,.18); border-radius:12px; padding:9px 12px; font-size:13px; font-weight:650;
-    color:#eaf6ff; background:rgba(5,12,22,.55); backdrop-filter:blur(8px); cursor:pointer; white-space:nowrap; user-select:none; }
+
+  #dock { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 8px);
+    display:flex; flex-direction:column; gap:7px; }
+  .row { display:flex; gap:7px; justify-content:center; flex-wrap:wrap; pointer-events:auto; padding:0 10px; }
+  .row.scroll { flex-wrap:nowrap; overflow-x:auto; justify-content:flex-start; scrollbar-width:none; }
+  .row.scroll::-webkit-scrollbar{ display:none; }
+  .chip { border:1px solid rgba(255,255,255,.18); border-radius:12px; padding:9px 12px; font-size:12.5px; font-weight:650;
+    color:#eaf6ff; background:rgba(5,12,22,.6); backdrop-filter:blur(8px); cursor:pointer; white-space:nowrap; user-select:none; flex:0 0 auto; }
   .chip.active { border-color:var(--cyan); background:rgba(25,230,242,.22); box-shadow:0 0 16px rgba(25,230,242,.25); }
   .chip.warn { border-color:rgba(255,120,120,.5); }
   .chip.warn.active { background:rgba(255,90,90,.25); border-color:#ff8a8a; }
+  .chip.good { border-color:rgba(110,231,183,.5); }
+
   #toast { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 158px); transform:translateX(-50%);
     background:rgba(5,12,22,.82); border:1px solid rgba(25,230,242,.4); padding:9px 14px; border-radius:10px; font-size:13px;
-    opacity:0; transition:opacity .3s; pointer-events:none; text-align:center; }
+    opacity:0; transition:opacity .3s; pointer-events:none; text-align:center; max-width:86vw; }
+
+  /* ---------- mission report ---------- */
+  #report { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.95);
+    background:rgba(5,12,22,.88); border:1px solid rgba(25,230,242,.5); border-radius:18px; padding:20px 26px;
+    text-align:center; backdrop-filter:blur(12px); display:none; min-width:250px;
+    box-shadow:0 10px 60px rgba(25,230,242,.2); transition:transform .3s; }
+  #report h2 { margin:0 0 2px; font-size:19px; }
+  #report .rl { font-size:10px; letter-spacing:2px; text-transform:uppercase; opacity:.55; margin-bottom:12px; }
+  #rGrid { display:grid; grid-template-columns:1fr 1fr; gap:9px 20px; font-size:13px; text-align:left; }
+  #rGrid b { display:block; font-size:17px; font-variant-numeric:tabular-nums; }
+  #rGrid span{ opacity:.6; font-size:10px; letter-spacing:1px; text-transform:uppercase; }
+  #report .again { margin-top:14px; font-size:11px; opacity:.6; }
 </style>
 </head>
 <body>
 <video id="cam" playsinline muted autoplay></video>
 
 <div id="intro">
-  <div class="tag">VR / AR Lab · Autonomous Swarm · build 4</div>
+  <div class="tag">VR / AR Lab · Autonomous Swarm · build 5</div>
   <h1>SwarmLab AR</h1>
-  <div class="sub">A live lab of autonomous robots that <b>collaborate on a real task</b> — hauling supplies
-    and building a structure together. Point your phone and watch them work around you. Then kill or jam
-    robots and watch the swarm adapt and still finish the job.</div>
+  <div class="sub">A living laboratory of <b>100+ autonomous robots</b> in your room. They don't just fly —
+    they <b>work</b>: building structures, sorting cargo, rescuing survivors and repelling intruders.
+    Break the swarm and watch it heal itself.</div>
+  <div id="feats">
+    <span>🏗 Collective construction</span><span>📦 Cargo sorting</span>
+    <span>🚁 Search &amp; rescue</span><span>🛡 Intruder defense</span>
+    <span>💥 Fault injection</span><span>📊 Live telemetry</span>
+  </div>
   <button class="btn" id="startCam">Launch Camera AR</button>
   <button class="btn ghost" id="startPreview">No camera? Preview on screen</button>
   <div id="note">Works on any phone with a camera — no ARCore or special AR app needed.</div>
@@ -76,6 +105,7 @@
       <div class="pill" style="text-align:right"><span class="lab">Progress</span><span id="metric">—</span></div>
     </div>
     <div id="bar"><div id="barFill"></div></div>
+    <div id="telemetry"><span id="tTime">⏱ 0:00</span><span id="tRate">⚡ 0.0/min</span><span id="tFleet">🤖 0</span></div>
     <div id="legend">
       <span style="color:var(--cyan)"><i></i>seeking</span>
       <span style="color:var(--amber)"><i></i>hauling</span>
@@ -84,8 +114,14 @@
   </div>
   <div id="hint">Look around with your phone to find the swarm. Tap <b>Recenter</b> to bring it in front of you.</div>
   <div id="toast"></div>
+  <div id="report">
+    <h2 id="rTitle">Mission complete</h2>
+    <div class="rl" id="rSub">Experiment report</div>
+    <div id="rGrid"></div>
+    <div class="again">restarting…</div>
+  </div>
   <div id="dock">
-    <div class="row" id="rowMission"></div>
+    <div class="row scroll" id="rowMission"></div>
     <div class="row" id="rowFx"></div>
   </div>
 </div>
@@ -103,42 +139,45 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ===========================================================================
-// SwarmLab AR — autonomous robots that collaborate on a task, viewed as a
-// "magic window" (live camera + gyroscope). Two missions:
-//   • Construction — haul blocks from depots and build a stepped pyramid.
-//   • Search & Rescue — find scattered survivors and carry them to the safe pad.
-// Each robot runs a small state machine (SEEK -> HAUL -> RETURN); the structure
-// and the rescue count are shared state, so the swarm self-organises and keeps
-// finishing the job even as robots are killed or their comms are jammed.
+// SwarmLab AR — a swarm-robotics laboratory in "magic window" AR
+// (live camera + gyroscope; no WebXR/ARCore dependency).
+//
+// Every robot runs a SEEK -> HAUL -> RETURN state machine over shared world
+// state, so global behaviour (a pyramid, a sorted warehouse, an escort cage)
+// EMERGES from local rules — and survives killing or jamming robots.
+//
+// Missions: construction, sort (logistics), rescue, defend.
 // ===========================================================================
-const N=100;                 // robots
-const WORLD=0.62;            // play radius (metres, before the 1.35x root scale)
-const DIST=1.45;             // how far in front of you the lab floats
-const MS=0.42, MF=2.2;       // max speed / steering force
-const BODY=0.03;             // robot size
-const BLK=0.05;              // building-block size
+const NMAX=160, START=110;     // fleet size (deployable up to NMAX)
+const WORLD=0.62;              // arena radius, metres (x 1.35 root scale)
+const DIST=1.45;               // how far in front of you the lab floats
+const MS=0.3, MF=2.2;          // max speed / force (paced for watchability)
+const BODY=0.03, BLK=0.05;     // robot & block size
 
-let renderer, scene, camera, controls, lab, dummy=new THREE.Object3D(), tmp=new THREE.Vector3();
-let mode='menu', didAutoCenter=false;
+let renderer, scene, camera, controls, lab, dummy=new THREE.Object3D();
+let mode='menu', didAutoCenter=false, timeScale=1, simTime=0;
 let orient={alpha:0,beta:0,gamma:0,has:false}, screenAngle=0;
 
-// robot state arrays
-const pos=new Float32Array(N*3), vel=new Float32Array(N*3), alive=new Uint8Array(N);
-const st=new Uint8Array(N);          // 0 SEEK, 1 HAUL, 2 RETURN
-const job=new Int16Array(N);         // depot idx (SEEK) / slot or survivor idx (HAUL)
-const bob=new Float32Array(N);       // hover phase
-let jamT=0;                          // comms-jam timer
+// ---- robot state ----
+const pos=new Float32Array(NMAX*3), vel=new Float32Array(NMAX*3), alive=new Uint8Array(NMAX);
+const st=new Uint8Array(NMAX);      // 0 SEEK  1 HAUL  2 RETURN
+const job=new Int16Array(NMAX);     // depot/slot/crate/survivor index, or escort slot
+const bob=new Float32Array(NMAX), carryK=new Uint8Array(NMAX);
+let jamT=0, startAlive=START;
 
-// meshes
-let robotMesh, payloadMesh, builtMesh, survMesh;
-let mission='construction', progress=0, goal=1;
+let robotMesh, payloadMesh, builtMesh=null, survMesh=null, crateMesh=null;
+let mission='construction', progress=0, goal=1, celebrated=false;
 
-// scene furniture rebuilt per mission
-let depots=[], slots=[], survivors=[], safePad=null, buildLight=null;
-const COL={ seek:new THREE.Color(0x19e6f2), haul:new THREE.Color(0xffb454), ret:new THREE.Color(0x6ee7b7), dead:new THREE.Color(0x24303a) };
+let depots=[], slots=[], survivors=[], crates=[], zones=[], safePad=null, buildLight=null;
+let intruder=null, intruderMesh=null, spawnTimer=0, escortAngle=0, crateTimer=0;
+let sweep=null;
 
-init();
+const COL={ seek:new THREE.Color(0x19e6f2), haul:new THREE.Color(0xffb454), ret:new THREE.Color(0x6ee7b7) };
+const ZCOL=[0xffb454, 0xff5bd6, 0x6ee7b7];          // sort-zone colours
+const ZC3=ZCOL.map(c=>new THREE.Color(c));
+const MISSIONS={ construction:'Construction', sort:'Cargo Sort', rescue:'Search & Rescue', defend:'Defend' };
 
+// ===========================================================================
 function init(){
   scene=new THREE.Scene();
   camera=new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 60);
@@ -159,12 +198,17 @@ function init(){
 
   buildEnvironment();
   buildRobots();
+  buildParticles();
+  buildTrails();
 
   controls=new OrbitControls(camera, renderer.domElement);
   controls.target.set(0,0,-DIST); controls.enableDamping=true; controls.enabled=false;
 
   setMission('construction');
   buildUI();
+
+  // headless test hook (lets automated checks fast-forward the simulation)
+  window.__drive=(n)=>{ for(let k=0;k<n;k++) step(1/60); return progress; };
 
   addEventListener('resize', onResize); onResize();
   addEventListener('deviceorientation', e=>{ if(e.alpha==null) return;
@@ -175,7 +219,7 @@ function init(){
 }
 function onResize(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
 
-// ---- static environment: ground pad + grid rings --------------------------
+// ---------- environment: pad, rings, radar sweep ---------------------------
 function buildEnvironment(){
   const disc=new THREE.Mesh(new THREE.CircleGeometry(WORLD*1.08,64),
     new THREE.MeshBasicMaterial({color:0x07121d, transparent:true, opacity:.55}));
@@ -186,26 +230,103 @@ function buildEnvironment(){
       new THREE.MeshBasicMaterial({color:0x19e6f2, transparent:true, opacity:.18, side:THREE.DoubleSide}));
     ring.rotation.x=-Math.PI/2; lab.add(ring);
   }
-  // soft light over the build site for drama
+  // radar sweep wedge
+  const sg=new THREE.PlaneGeometry(WORLD*1.02, 0.012); sg.translate(WORLD*0.51,0,0); sg.rotateX(-Math.PI/2);
+  const sm=new THREE.MeshBasicMaterial({color:0x19e6f2, transparent:true, opacity:.35, blending:THREE.AdditiveBlending, depthWrite:false});
+  sm.toneMapped=false;
+  sweep=new THREE.Mesh(sg,sm); sweep.position.y=0.003; lab.add(sweep);
+
   buildLight=new THREE.PointLight(0x9fe9ff, 1.4, WORLD*2.2, 2.0); buildLight.position.set(0,WORLD*0.5,0); lab.add(buildLight);
 }
 
-// ---- robot instanced mesh (merged body + sensor dome) ---------------------
+// ---------- robots + payloads ----------------------------------------------
 function buildRobots(){
   const body=new THREE.BoxGeometry(BODY*0.9, BODY*0.5, BODY*1.4);
   const dome=new THREE.SphereGeometry(BODY*0.36, 10, 8); dome.translate(0, BODY*0.32, BODY*0.15);
-  const fin =new THREE.BoxGeometry(BODY*1.5, BODY*0.12, BODY*0.4); // wing/rotor bar
+  const fin =new THREE.BoxGeometry(BODY*1.5, BODY*0.12, BODY*0.4);
   const g=BGU.mergeGeometries([body,dome,fin], false);
   const m=new THREE.MeshStandardMaterial({ color:0xdfefff, emissive:0x19e6f2, emissiveIntensity:1.5, roughness:.35, metalness:.2 });
   m.toneMapped=false;
-  robotMesh=new THREE.InstancedMesh(g, m, N); robotMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  robotMesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(N*3),3);
+  robotMesh=new THREE.InstancedMesh(g, m, NMAX); robotMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  robotMesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(NMAX*3),3);
   robotMesh.frustumCulled=false; lab.add(robotMesh);
 
-  // payload cubes (shown only while a robot is hauling)
-  const pm=new THREE.MeshStandardMaterial({ color:0xffd9a0, emissive:0xffb454, emissiveIntensity:1.6, roughness:.4 }); pm.toneMapped=false;
-  payloadMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(BLK*0.7,BLK*0.7,BLK*0.7), pm, N);
-  payloadMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); payloadMesh.frustumCulled=false; lab.add(payloadMesh);
+  const pm=new THREE.MeshBasicMaterial({ color:0xffffff }); pm.toneMapped=false;
+  payloadMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(BLK*0.66,BLK*0.66,BLK*0.66), pm, NMAX);
+  payloadMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  payloadMesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(NMAX*3),3);
+  payloadMesh.frustumCulled=false; lab.add(payloadMesh);
+}
+
+// ---------- particle bursts --------------------------------------------------
+const PMAX=320; let pGeo,pPts,pCur=0;
+const pPos=new Float32Array(PMAX*3), pVel=new Float32Array(PMAX*3), pLife=new Float32Array(PMAX), pColA=new Float32Array(PMAX*3);
+function buildParticles(){
+  pGeo=new THREE.BufferGeometry();
+  for(let i=0;i<PMAX;i++){ pPos[i*3+1]=-99; }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos,3));
+  pGeo.setAttribute('color', new THREE.BufferAttribute(pColA,3));
+  const m=new THREE.PointsMaterial({ size:0.016, vertexColors:true, transparent:true, opacity:.95,
+    depthWrite:false, blending:THREE.AdditiveBlending });
+  m.toneMapped=false;
+  pPts=new THREE.Points(pGeo,m); pPts.frustumCulled=false; lab.add(pPts);
+}
+function burst(x,y,z,color,count=20,speed=0.35){
+  const c=new THREE.Color(color);
+  for(let k=0;k<count;k++){
+    const i=pCur; pCur=(pCur+1)%PMAX;
+    pPos[i*3]=x; pPos[i*3+1]=y; pPos[i*3+2]=z;
+    const u=Math.random()*2-1, th=Math.random()*Math.PI*2, s=Math.sqrt(1-u*u), sp=speed*(0.3+Math.random()*0.7);
+    pVel[i*3]=s*Math.cos(th)*sp; pVel[i*3+1]=Math.abs(u)*sp*1.2; pVel[i*3+2]=s*Math.sin(th)*sp;
+    pLife[i]=0.55+Math.random()*0.25;
+    c.toArray(pColA,i*3);
+  }
+}
+function stepParticles(dt){
+  for(let i=0;i<PMAX;i++){
+    if(pLife[i]<=0) continue;
+    pLife[i]-=dt;
+    if(pLife[i]<=0){ pPos[i*3+1]=-99; continue; }
+    pVel[i*3+1]-=dt*0.5;
+    pPos[i*3]+=pVel[i*3]*dt; pPos[i*3+1]+=pVel[i*3+1]*dt; pPos[i*3+2]+=pVel[i*3+2]*dt;
+    const f=Math.min(1,pLife[i]/0.3);
+    pColA[i*3]*=1; pColA[i*3+1]*=1; pColA[i*3+2]*=1; // colour held; fade via position pop
+    if(f<0.2 && Math.random()<0.1) pPos[i*3+1]=-99, pLife[i]=0;
+  }
+  pGeo.attributes.position.needsUpdate=true; pGeo.attributes.color.needsUpdate=true;
+}
+
+// ---------- engine trails ----------------------------------------------------
+const TR=5; let tGeo,tPts,tCur=0,trailAcc=0;
+const tPos=new Float32Array(NMAX*TR*3), tColA=new Float32Array(NMAX*TR*3);
+function buildTrails(){
+  tGeo=new THREE.BufferGeometry();
+  for(let i=0;i<NMAX*TR;i++) tPos[i*3+1]=-99;
+  tGeo.setAttribute('position', new THREE.BufferAttribute(tPos,3));
+  tGeo.setAttribute('color', new THREE.BufferAttribute(tColA,3));
+  const m=new THREE.PointsMaterial({ size:0.011, vertexColors:true, transparent:true, opacity:.55,
+    depthWrite:false, blending:THREE.AdditiveBlending });
+  m.toneMapped=false;
+  tPts=new THREE.Points(tGeo,m); tPts.frustumCulled=false; lab.add(tPts);
+}
+function stepTrails(dt){
+  trailAcc+=dt; if(trailAcc<0.06) return; trailAcc=0;
+  for(let i=0;i<NMAX;i++){
+    const k=(i*TR+tCur)*3;
+    if(!alive[i]){ tPos[k+1]=-99; continue; }
+    tPos[k]=pos[i*3]; tPos[k+1]=pos[i*3+1]; tPos[k+2]=pos[i*3+2];
+  }
+  tCur=(tCur+1)%TR;
+  // colours: fade by age, tint by state
+  for(let i=0;i<NMAX;i++){
+    const c = !alive[i]?null : st[i]===1?COL.haul : st[i]===2?COL.ret : COL.seek;
+    for(let a=0;a<TR;a++){
+      const age=((a-tCur+TR)%TR)/TR, f=0.15+0.5*age, k=(i*TR+a)*3;
+      if(!c){ tColA[k]=tColA[k+1]=tColA[k+2]=0; continue; }
+      tColA[k]=c.r*f; tColA[k+1]=c.g*f; tColA[k+2]=c.b*f;
+    }
+  }
+  tGeo.attributes.position.needsUpdate=true; tGeo.attributes.color.needsUpdate=true;
 }
 
 // ===========================================================================
@@ -213,137 +334,253 @@ function buildRobots(){
 // ===========================================================================
 function clearFurniture(){
   depots.forEach(d=>lab.remove(d.mesh)); depots=[];
+  zones.forEach(z=>lab.remove(z.mesh)); zones=[];
   if(safePad){ lab.remove(safePad); safePad=null; }
   if(builtMesh){ lab.remove(builtMesh); builtMesh.geometry.dispose(); builtMesh=null; }
   if(survMesh){ lab.remove(survMesh); survMesh.geometry.dispose(); survMesh=null; }
-  slots=[]; survivors=[];
+  if(crateMesh){ lab.remove(crateMesh); crateMesh.geometry.dispose(); crateMesh=null; }
+  if(intruderMesh){ lab.remove(intruderMesh); intruderMesh=null; }
+  slots=[]; survivors=[]; crates=[]; intruder=null;
+}
+
+function scatterRobots(){
+  for(let i=0;i<NMAX;i++){
+    const a=Math.random()*Math.PI*2, r=WORLD*(0.5+Math.random()*0.45);
+    pos[i*3]=Math.cos(a)*r; pos[i*3+1]=BODY*0.6+Math.random()*WORLD*0.2; pos[i*3+2]=Math.sin(a)*r;
+    vel[i*3]=vel[i*3+1]=vel[i*3+2]=0;
+    alive[i]= i<startAlive ? 1:0;
+    st[i]=0; job[i]=-1; bob[i]=Math.random()*6.28; carryK[i]=0;
+  }
 }
 
 function setMission(name){
-  mission=name; clearFurniture(); progress=0; jamT=0;
-
-  // scatter robots around the ring, idle
-  for(let i=0;i<N;i++){
-    const a=Math.random()*Math.PI*2, r=WORLD*(0.5+Math.random()*0.45);
-    pos[i*3]=Math.cos(a)*r; pos[i*3+1]=BODY*0.6+Math.random()*WORLD*0.2; pos[i*3+2]=Math.sin(a)*r;
-    vel[i*3]=0; vel[i*3+1]=0; vel[i*3+2]=0; alive[i]=1; st[i]=0; job[i]=-1; bob[i]=Math.random()*6.28;
-  }
+  mission=name; clearFurniture(); progress=0; jamT=0; simTime=0; celebrated=false;
+  startAlive=Math.max(startAlive, START); // keep deployments between missions
+  scatterRobots();
 
   if(name==='construction'){
-    // 3 supply depots around the edge
     for(let k=0;k<3;k++){
-      const a=k/3*Math.PI*2 + 0.4, r=WORLD*0.92;
-      const mesh=new THREE.Group();
+      const a=k/3*Math.PI*2 + 0.4, r=WORLD*0.92, mesh=new THREE.Group();
       const pad=new THREE.Mesh(new THREE.CylinderGeometry(BLK*1.3,BLK*1.5,BLK*0.3,16),
         new THREE.MeshStandardMaterial({color:0x123042, emissive:0x1a6b8a, emissiveIntensity:.8}));
       pad.position.set(Math.cos(a)*r, BLK*0.15, Math.sin(a)*r); mesh.add(pad);
-      // a little decorative stack of supplies
-      const sm=new THREE.MeshStandardMaterial({color:0xffd9a0, emissive:0xffb454, emissiveIntensity:.9}); sm.toneMapped=false;
-      for(let s=0;s<3;s++){ const b=new THREE.Mesh(new THREE.BoxGeometry(BLK*.8,BLK*.8,BLK*.8), sm);
+      const smm=new THREE.MeshStandardMaterial({color:0xffd9a0, emissive:0xffb454, emissiveIntensity:.9}); smm.toneMapped=false;
+      for(let s=0;s<3;s++){ const b=new THREE.Mesh(new THREE.BoxGeometry(BLK*.8,BLK*.8,BLK*.8), smm);
         b.position.set(Math.cos(a)*r, BLK*0.5+s*BLK*0.85, Math.sin(a)*r); mesh.add(b); }
       lab.add(mesh); depots.push({x:Math.cos(a)*r, z:Math.sin(a)*r, mesh});
     }
-    // stepped pyramid slots (bottom layers fill first => it grows upward)
     const base=6;
-    for(let l=0;l<base;l++){ const g=base-l, off=(g-1)/2;
-      for(let a=0;a<g;a++) for(let b=0;b<g;b++){
+    for(let l=0;l<base;l++){ const gN=base-l, off=(gN-1)/2;
+      for(let a=0;a<gN;a++) for(let b=0;b<gN;b++)
         slots.push({x:(a-off)*BLK, y:(l+0.5)*BLK, z:(b-off)*BLK, filled:false, dz:l});
-      }
     }
-    slots.sort((p,q)=> p.dz-q.dz || (p.x*p.x+p.z*p.z)-(q.x*q.x+q.z*q.z)); // bottom & centre first
+    slots.sort((p,q)=> p.dz-q.dz || (p.x*p.x+p.z*p.z)-(q.x*q.x+q.z*q.z));
     goal=slots.length;
     const bm=new THREE.MeshStandardMaterial({ color:0xffe3c0, emissive:0xff8a3c, emissiveIntensity:1.15, roughness:.5, metalness:.1 }); bm.toneMapped=false;
     builtMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(BLK*0.94,BLK*0.94,BLK*0.94), bm, goal);
-    builtMesh.frustumCulled=false;
-    builtMesh.count=goal; for(let i=0;i<goal;i++){ dummy.position.set(0,-99,0); dummy.scale.setScalar(1e-4); dummy.updateMatrix(); builtMesh.setMatrixAt(i,dummy.matrix); }
+    builtMesh.frustumCulled=false; builtMesh.count=goal;
+    for(let i=0;i<goal;i++){ dummy.position.set(0,-99,0); dummy.rotation.set(0,0,0); dummy.scale.setScalar(1e-4); dummy.updateMatrix(); builtMesh.setMatrixAt(i,dummy.matrix); }
     builtMesh.instanceMatrix.needsUpdate=true; lab.add(builtMesh);
-    for(let i=0;i<N;i++){ st[i]=0; job[i]=nearestDepot(i); }
+    for(let i=0;i<NMAX;i++){ st[i]=0; job[i]=nearestDepot(i); }
+  }
+  else if(name==='sort'){
+    goal=45;
+    // three coloured delivery zones at the edge
+    for(let k=0;k<3;k++){
+      const a=k/3*Math.PI*2 - 0.6, r=WORLD*0.88, grp=new THREE.Group();
+      const disc=new THREE.Mesh(new THREE.CircleGeometry(WORLD*0.16,32),
+        new THREE.MeshBasicMaterial({color:ZCOL[k], transparent:true, opacity:.3}));
+      disc.rotation.x=-Math.PI/2; disc.position.set(Math.cos(a)*r,0.002,Math.sin(a)*r); grp.add(disc);
+      const ring=new THREE.Mesh(new THREE.RingGeometry(WORLD*0.155,WORLD*0.17,40),
+        new THREE.MeshBasicMaterial({color:ZCOL[k], transparent:true, opacity:.8, side:THREE.DoubleSide}));
+      ring.rotation.x=-Math.PI/2; ring.position.copy(disc.position); ring.position.y=0.004; grp.add(ring);
+      lab.add(grp); zones.push({x:Math.cos(a)*r, z:Math.sin(a)*r, k, mesh:grp, got:0});
+    }
+    // crate pool (rendered instanced, coloured)
+    const cm=new THREE.MeshBasicMaterial({color:0xffffff}); cm.toneMapped=false;
+    crateMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(BLK*0.7,BLK*0.7,BLK*0.7), cm, goal);
+    crateMesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(goal*3),3);
+    crateMesh.frustumCulled=false; lab.add(crateMesh);
+    for(let k=0;k<8;k++) spawnCrate();
   }
   else if(name==='rescue'){
-    // safe pad at centre
     safePad=new THREE.Mesh(new THREE.CylinderGeometry(WORLD*0.2,WORLD*0.22,0.004,40),
       new THREE.MeshBasicMaterial({color:0x6ee7b7, transparent:true, opacity:.4}));
     safePad.position.y=0.002; lab.add(safePad);
-    const M=16; survivors=[];
-    const sm=new THREE.MeshStandardMaterial({ color:0xffd2d2, emissive:0xff5b6b, emissiveIntensity:1.8, roughness:.4 }); sm.toneMapped=false;
-    survMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(BLK*0.5,10,8), sm, M);
-    for(let k=0;k<M;k++){ const a=Math.random()*Math.PI*2, r=WORLD*(0.55+Math.random()*0.4);
-      survivors.push({x:Math.cos(a)*r, z:Math.sin(a)*r, active:true, taken:-1}); }
+    const M=16; goal=M;
+    const smm=new THREE.MeshStandardMaterial({ color:0xffd2d2, emissive:0xff5b6b, emissiveIntensity:1.8, roughness:.4 }); smm.toneMapped=false;
+    survMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(BLK*0.5,10,8), smm, M);
     survMesh.frustumCulled=false; survMesh.count=M; lab.add(survMesh);
-    goal=M;
-    for(let i=0;i<N;i++){ st[i]=0; job[i]=-1; }
+    for(let k=0;k<M;k++){ const a=Math.random()*Math.PI*2, r=WORLD*(0.55+Math.random()*0.4);
+      survivors.push({x:Math.cos(a)*r, z:Math.sin(a)*r, active:true}); }
+  }
+  else if(name==='defend'){
+    goal=6; spawnTimer=0.5; intruder=null;
+    const ig=new THREE.OctahedronGeometry(BODY*1.6);
+    const im=new THREE.MeshStandardMaterial({ color:0xff8080, emissive:0xff2040, emissiveIntensity:2.2, roughness:.3 }); im.toneMapped=false;
+    intruderMesh=new THREE.Mesh(ig,im); intruderMesh.visible=false; lab.add(intruderMesh);
   }
   setHUD();
+}
+
+function spawnCrate(){
+  const spawnedSoFar=crates.length;
+  if(spawnedSoFar>=goal) return;
+  const a=Math.random()*Math.PI*2, r=0.05+Math.random()*0.13;
+  crates.push({ x:Math.cos(a)*r, z:Math.sin(a)*r, k:(Math.random()*3)|0, state:0, taken:-1 });
+}
+function spawnIntruder(){
+  const a=Math.random()*Math.PI*2;
+  intruder={ x:Math.cos(a)*WORLD, z:Math.sin(a)*WORLD, retreat:false, t:0 };
+  intruderMesh.visible=true;
+  toast('⚠️ Intruder detected — swarm intercepting');
 }
 
 function nearestDepot(i){ let b=0,bd=1e9; for(let d=0;d<depots.length;d++){ const dx=pos[i*3]-depots[d].x, dz=pos[i*3+2]-depots[d].z, s=dx*dx+dz*dz; if(s<bd){bd=s;b=d;} } return b; }
 function nearestEmptySlot(i){ let b=-1,bd=1e9; for(let s=0;s<slots.length;s++){ if(slots[s].filled)continue; const dx=pos[i*3]-slots[s].x, dy=pos[i*3+1]-slots[s].y, dz=pos[i*3+2]-slots[s].z, d=dx*dx+dy*dy+dz*dz; if(d<bd){bd=d;b=s;} } return b; }
 function nearestSurvivor(i){ let b=-1,bd=1e9; for(let s=0;s<survivors.length;s++){ const v=survivors[s]; if(!v.active)continue; const dx=pos[i*3]-v.x, dz=pos[i*3+2]-v.z, d=dx*dx+dz*dz; if(d<bd){bd=d;b=s;} } return b; }
+function nearestFreeCrate(i){ let b=-1,bd=1e9; for(let c=0;c<crates.length;c++){ const cr=crates[c];
+  if(cr.state!==0 || (cr.taken>=0 && cr.taken!==i && alive[cr.taken] && st[cr.taken]===0)) continue;
+  const dx=pos[i*3]-cr.x, dz=pos[i*3+2]-cr.z, d=dx*dx+dz*dz; if(d<bd){bd=d;b=c;} } return b; }
 
-// ---- per-frame task logic + motion ----------------------------------------
-const HAUL_CAP=20;   // max robots in the build zone at once (prevents gridlock)
+// ===========================================================================
+// Simulation step
+// ===========================================================================
+const HAUL_CAP=10;
 function step(dt){
+  simTime+=dt;
   if(jamT>0) jamT-=dt;
   const jam = jamT>0;
-  let haulers=0; for(let i=0;i<N;i++) if(alive[i]&&st[i]===1) haulers++;
-  for(let i=0;i<N;i++){
+  let haulers=0, aliveN=0;
+  for(let i=0;i<NMAX;i++){ if(!alive[i])continue; aliveN++; if(st[i]===1) haulers++; }
+
+  // --- defend-mission world logic ---
+  if(mission==='defend'){
+    escortAngle+=dt*1.2;
+    if(!intruder){ spawnTimer-=dt; if(spawnTimer<=0 && progress<goal) spawnIntruder(); }
+    else {
+      intruder.t+=dt;
+      // count contained escorts
+      let near=0;
+      for(let i=0;i<NMAX;i++){ if(!alive[i]||st[i]!==1)continue;
+        const dx=pos[i*3]-intruder.x, dz=pos[i*3+2]-intruder.z;
+        if(dx*dx+dz*dz<0.18*0.18) near++; }
+      if(!intruder.retreat && near>=6 && !jam){ intruder.retreat=true; toast('🛡 Contained — escorting out'); }
+      const rr=Math.hypot(intruder.x,intruder.z)||1;
+      if(intruder.retreat){ intruder.x+=intruder.x/rr*0.14*dt; intruder.z+=intruder.z/rr*0.14*dt;
+        if(rr>WORLD*1.02){ progress++; burst(intruder.x,BODY*2,intruder.z,0xff5b6b,26,0.5);
+          for(let i=0;i<NMAX;i++) if(alive[i]&&st[i]===1){ st[i]=2; job[i]=-1; }
+          intruder=null; intruderMesh.visible=false; spawnTimer=1.6; setHUD();
+          if(progress>=goal) celebrate(); } }
+      else { intruder.x-=intruder.x/rr*0.055*dt; intruder.z-=intruder.z/rr*0.055*dt;
+        intruder.x+=Math.sin(intruder.t*1.7)*0.02*dt; intruder.z+=Math.cos(intruder.t*1.3)*0.02*dt; }
+      // recruit up to 12 escorts (nearest free robots)
+      if(!jam && intruder){ let esc=0; for(let i=0;i<NMAX;i++) if(alive[i]&&st[i]===1) esc++;
+        if(esc<12){ let bi=-1,bd=1e9;
+          for(let i=0;i<NMAX;i++){ if(!alive[i]||st[i]!==0)continue;
+            const dx=pos[i*3]-intruder.x, dz=pos[i*3+2]-intruder.z, d=dx*dx+dz*dz; if(d<bd){bd=d;bi=i;} }
+          if(bi>=0){ st[bi]=1; job[bi]=esc; } } }
+    }
+  }
+  // --- sort-mission world logic: conveyor-paced crate intake ---
+  if(mission==='sort'){
+    crateTimer-=dt;
+    if(crateTimer<=0 && crates.length<goal){
+      let waiting=0; for(const c of crates) if(c.state===0) waiting++;
+      if(waiting<10){ spawnCrate(); crateTimer=0.45; }
+    }
+  }
+
+  for(let i=0;i<NMAX;i++){
     if(!alive[i]) continue;
     const ix=pos[i*3], iy=pos[i*3+1], iz=pos[i*3+2];
     let tx=ix, ty=iy, tz=iz;
-    const PRdepot=0.2, PRslot=0.17, PRsurv=0.14;  // generous pickup zones
-    let sepScale = (st[i]===1)?0.2:1;              // haulers barely separate so they can settle into slots
+    const PRdepot=0.2, PRslot=0.17, PRsurv=0.14;
+    let sepScale = (st[i]===1)?0.2:1;
 
-    // ----- choose target from state/mission -----
     if(mission==='construction'){
       if(st[i]===0){ const d=depots[job[i]]||depots[nearestDepot(i)]; tx=d.x; ty=BODY*0.8; tz=d.z;
         if(dist2(ix,iz,d.x,d.z)<PRdepot*PRdepot){ sepScale=0.25;
-          if(!jam && haulers<HAUL_CAP){ const sl=nearestEmptySlot(i); if(sl>=0){ job[i]=sl; st[i]=1; haulers++; } } }
+          if(!jam && haulers<HAUL_CAP){ const sl=nearestEmptySlot(i); if(sl>=0){ job[i]=sl; st[i]=1; haulers++; carryK[i]=0; } } }
       } else if(st[i]===1){ let s=slots[job[i]];
         if(!s || s.filled){ job[i]=nearestEmptySlot(i); s=slots[job[i]]; }
         if(!s){ st[i]=2; }
         else { tx=s.x; ty=s.y+BODY*0.4; tz=s.z; sepScale=0.15;
-          // deposit once the robot reaches the build site: the block snaps into
-          // its assigned slot and the robot peels off (no need to nail the exact cell).
           if(!jam && (dist3(ix,iy,iz,s.x,s.y,s.z)<PRslot || dist2(ix,iz,0,0)<0.2*0.2)){ placeBlock(job[i]); st[i]=2; job[i]=-1; } }
-      } else { // RETURN: head back toward a depot, then seek again
-        const d=depots[nearestDepot(i)]; tx=d.x; ty=BODY*0.8; tz=d.z;
-        if(dist2(ix,iz,d.x,d.z)<(PRdepot*1.1)*(PRdepot*1.1)){ st[i]=0; job[i]=nearestDepot(i); }
-      }
-    } else { // rescue
+      } else { const d=depots[nearestDepot(i)]; tx=d.x; ty=BODY*0.8; tz=d.z;
+        if(dist2(ix,iz,d.x,d.z)<(PRdepot*1.1)*(PRdepot*1.1)){ st[i]=0; job[i]=nearestDepot(i); } }
+    }
+
+    else if(mission==='sort'){
+      if(st[i]===0){
+        if(job[i]<0 || !crates[job[i]] || crates[job[i]].state!==0 || (crates[job[i]].taken>=0&&crates[job[i]].taken!==i))
+          { job[i]=nearestFreeCrate(i); if(job[i]>=0) crates[job[i]].taken=i; }
+        const c=crates[job[i]];
+        if(!c){ // no crate free: hold a waiting orbit
+          const a=(i/NMAX)*Math.PI*2 + simTime*0.12; tx=Math.cos(a)*WORLD*0.42; ty=BODY*0.9; tz=Math.sin(a)*WORLD*0.42; }
+        else { tx=c.x; ty=BODY*0.8; tz=c.z; sepScale=0.4;
+          if(!jam && dist2(ix,iz,c.x,c.z)<0.1*0.1){ c.state=1; carryK[i]=c.k; st[i]=1; } }
+      } else if(st[i]===1){ const z=zones[carryK[i]]; tx=z.x; ty=BODY*0.8; tz=z.z; sepScale=0.3;
+        if(!jam && dist2(ix,iz,z.x,z.z)<0.17*0.17){
+          const c=crates[job[i]]; if(c) c.state=2;
+          z.got++; progress++; burst(z.x,BODY*1.5,z.z,ZCOL[carryK[i]],18,0.4);
+          st[i]=2; job[i]=-1; setHUD(); if(progress>=goal) celebrate(); }
+      } else { tx=0; ty=BODY*0.9; tz=0; sepScale=0.6;
+        if(dist2(ix,iz,0,0)<0.3*0.3){ st[i]=0; job[i]=-1; } }
+    }
+
+    else if(mission==='rescue'){
       if(st[i]===0){ if(job[i]<0 || !survivors[job[i]] || !survivors[job[i]].active) job[i]=nearestSurvivor(i);
         const v=survivors[job[i]];
-        if(!v){ tx=0; ty=BODY; tz=0; } // all rescued -> idle at pad
+        if(!v){ tx=0; ty=BODY; tz=0; }
         else { tx=v.x; ty=BODY*0.8; tz=v.z;
-          if(dist2(ix,iz,v.x,v.z)<PRsurv*PRsurv){ sepScale=0.1; if(!jam){ v.active=false; st[i]=1; } } }
+          if(dist2(ix,iz,v.x,v.z)<PRsurv*PRsurv){ sepScale=0.1;
+            // stabilising takes time — robots hover over a survivor to secure them
+            if(!jam){ v.sec=(v.sec||0)+dt; if(v.sec>1.2){ v.active=false; carryK[i]=0; st[i]=1; } } } }
       } else if(st[i]===1){ tx=0; ty=BODY*0.8; tz=0; sepScale=0.4;
-        if(dist2(ix,iz,0,0)<(WORLD*0.2)*(WORLD*0.2)){ progress++; st[i]=0; job[i]=-1; setHUD(); if(progress>=goal) celebrate(); }
+        if(dist2(ix,iz,0,0)<(WORLD*0.2)*(WORLD*0.2)){ progress++; burst(ix,iy,iz,0x6ee7b7,16,0.35);
+          st[i]=0; job[i]=-1; setHUD(); if(progress>=goal) celebrate(); }
       }
     }
 
-    // ----- arrival steering: steer toward a desired velocity that shrinks to
-    //        zero at the target, so robots brake and settle instead of orbiting.
+    else if(mission==='defend'){
+      if(st[i]===1 && intruder){ // escort: hold a rotating cage slot around the intruder
+        const a=escortAngle + (job[i]/12)*Math.PI*2;
+        tx=intruder.x+Math.cos(a)*0.1; ty=BODY*1.2; tz=intruder.z+Math.sin(a)*0.1; sepScale=0.1;
+      } else if(st[i]===1){ st[i]=2; }
+      else if(st[i]===2){ const a=(i/NMAX)*Math.PI*2; tx=Math.cos(a)*WORLD*0.5; ty=BODY*0.8; tz=Math.sin(a)*WORLD*0.5;
+        if(dist2(ix,iz,tx,tz)<0.15*0.15) st[i]=0;
+      } else { // patrol lattice: three counter-rotating rings at staggered heights
+        const ring=i%3, dir=(ring&1)?1:-1, rr=WORLD*(0.42+ring*0.18);
+        const a=(i/NMAX)*Math.PI*2 + dir*simTime*0.25;
+        tx=Math.cos(a)*rr; ty=BODY*(0.8+((i*7)%5)*0.5); tz=Math.sin(a)*rr; sepScale=0.5;
+      }
+    }
+
+    // ----- arrival steering (desired-velocity, brakes at target) -----
     let dx=tx-ix, dy=ty-iy, dz=tz-iz; const dl=Math.hypot(dx,dy,dz)||1;
     const slow=0.18, spd=MS*Math.min(1, dl/slow);
     let desx=dx/dl*spd, desy=dy/dl*spd, desz=dz/dl*spd;
     let ax=(desx-vel[i*3])*7, ay=(desy-vel[i*3+1])*7, az=(desz-vel[i*3+2])*7;
     if(jam){ ax=(Math.random()*2-1)*MF; ay=(Math.random()*2-1)*MF*0.3; az=(Math.random()*2-1)*MF; }
 
-    // light separation from neighbours so they don't overlap (sampled, capped)
+    // light separation (sampled, capped)
     let sx=0,sz=0,sc=0;
-    for(let j=i+1<N?i+1:0, c=0; c<18; c++, j=(j+5)%N){ if(j===i||!alive[j])continue;
+    for(let j=i+1<NMAX?i+1:0, c=0; c<18; c++, j=(j+5)%NMAX){ if(j===i||!alive[j])continue;
       const ox=ix-pos[j*3], oz=iz-pos[j*3+2], d2=ox*ox+oz*oz;
       if(d2<(BODY*1.3)*(BODY*1.3) && d2>1e-7){ const d=Math.sqrt(d2); sx+=ox/d; sz+=oz/d; sc++; } }
-    if(sc>0){ let sm=Math.hypot(sx,sz)||1, cap=Math.min(sm, 2.0); ax+=sx/sm*cap*MF*0.3*sepScale; az+=sz/sm*cap*MF*0.3*sepScale; }
+    if(sc>0){ let sm=Math.hypot(sx,sz)||1, cap=Math.min(sm,2.0); ax+=sx/sm*cap*MF*0.3*sepScale; az+=sz/sm*cap*MF*0.3*sepScale; }
 
     vel[i*3]+=ax*dt; vel[i*3+1]+=ay*dt; vel[i*3+2]+=az*dt;
-    // keep them above the floor and inside the arena
     if(iy<BODY*0.6) vel[i*3+1]+=(BODY*0.6-iy)*6;
-    const rr=Math.hypot(ix,iz); if(rr>WORLD*1.05){ vel[i*3]-=ix/rr*MF*dt*3; vel[i*3+2]-=iz/rr*MF*dt*3; }
+    const rr2=Math.hypot(ix,iz); if(rr2>WORLD*1.05){ vel[i*3]-=ix/rr2*MF*dt*3; vel[i*3+2]-=iz/rr2*MF*dt*3; }
     const sp=Math.hypot(vel[i*3],vel[i*3+1],vel[i*3+2]); if(sp>MS){ const s=MS/sp; vel[i*3]*=s; vel[i*3+1]*=s; vel[i*3+2]*=s; }
     pos[i*3]+=vel[i*3]*dt; pos[i*3+1]+=vel[i*3+1]*dt; pos[i*3+2]+=vel[i*3+2]*dt;
     bob[i]+=dt*6;
   }
-  if(buildLight) buildLight.intensity=1.2+Math.sin(performance.now()*0.003)*0.3;
+
+  stepParticles(dt); stepTrails(dt);
+  if(buildLight) buildLight.intensity=1.2+Math.sin(simTime*3)*0.3;
 }
 
 function dist2(ax,az,bx,bz){ const dx=ax-bx,dz=az-bz; return dx*dx+dz*dz; }
@@ -353,42 +590,73 @@ function placeBlock(slotIdx){
   const s=slots[slotIdx]; if(!s||s.filled) return; s.filled=true; progress++;
   dummy.position.set(s.x,s.y,s.z); dummy.rotation.set(0,0,0); dummy.scale.setScalar(1); dummy.updateMatrix();
   builtMesh.setMatrixAt(slotIdx, dummy.matrix); builtMesh.instanceMatrix.needsUpdate=true;
+  burst(s.x,s.y+BLK*0.6,s.z,0xffb454,14,0.3);
   setHUD(); if(progress>=goal) celebrate();
 }
 
-let celebrated=false;
-function celebrate(){ if(celebrated) return; celebrated=true;
-  toast(mission==='construction'?'✅ Structure complete!':'✅ All survivors rescued!');
-  setTimeout(()=>{ celebrated=false; setMission(mission); didAutoCenter=didAutoCenter; recenter(); }, 3500);
+function celebrate(){
+  if(celebrated) return; celebrated=true;
+  let aliveN=0; for(let i=0;i<NMAX;i++) if(alive[i]) aliveN++;
+  const mins=simTime/60, rate=mins>0?(progress/mins):0;
+  const t=Math.round(simTime), mm=(t/60)|0, ss=String(t%60).padStart(2,'0');
+  document.getElementById('rTitle').textContent='✅ '+MISSIONS[mission]+' complete';
+  document.getElementById('rGrid').innerHTML=
+    `<div><span>Time</span><b>${mm}:${ss}</b></div>`+
+    `<div><span>${mission==='construction'?'Blocks':mission==='sort'?'Crates':mission==='rescue'?'Rescued':'Repelled'}</span><b>${progress}</b></div>`+
+    `<div><span>Throughput</span><b>${rate.toFixed(1)}/min</b></div>`+
+    `<div><span>Fleet alive</span><b>${aliveN}/${startAlive}</b></div>`;
+  const rep=document.getElementById('report'); rep.style.display='block';
+  const mAt=mission;
+  setTimeout(()=>{ rep.style.display='none'; if(celebrated && mission===mAt) setMission(mission); }, 5200);
 }
 
-// ---- render instances ------------------------------------------------------
+// ===========================================================================
+// Render
+// ===========================================================================
 function render(){
   let pc=0;
-  for(let i=0;i<N;i++){
-    if(!alive[i]){ dummy.position.set(0,-99,0); dummy.scale.setScalar(1e-4); dummy.updateMatrix(); robotMesh.setMatrixAt(i,dummy.matrix); continue; }
+  for(let i=0;i<NMAX;i++){
+    if(!alive[i]){ dummy.position.set(0,-99,0); dummy.rotation.set(0,0,0); dummy.scale.setScalar(1e-4); dummy.updateMatrix(); robotMesh.setMatrixAt(i,dummy.matrix); continue; }
     const yb=pos[i*3+1]+Math.sin(bob[i])*BODY*0.12;
     dummy.position.set(pos[i*3], yb, pos[i*3+2]);
     const vx=vel[i*3],vy=vel[i*3+1],vz=vel[i*3+2];
     if(vx*vx+vz*vz>1e-6) dummy.lookAt(pos[i*3]+vx, yb+vy, pos[i*3+2]+vz);
     dummy.scale.setScalar(1); dummy.updateMatrix(); robotMesh.setMatrixAt(i,dummy.matrix);
     const c = st[i]===1?COL.haul : st[i]===2?COL.ret : COL.seek; c.toArray(robotMesh.instanceColor.array, i*3);
-    // payload cube under hauling robots
-    if(st[i]===1){ dummy.position.set(pos[i*3], yb-BODY*0.5, pos[i*3+2]); dummy.scale.setScalar(1); dummy.updateMatrix(); payloadMesh.setMatrixAt(pc++, dummy.matrix); }
+    // payload under hauling robots (not in defend — escorts carry nothing)
+    if(st[i]===1 && mission!=='defend'){
+      dummy.position.set(pos[i*3], yb-BODY*0.55, pos[i*3+2]); dummy.rotation.set(0,0,0); dummy.scale.setScalar(1); dummy.updateMatrix();
+      payloadMesh.setMatrixAt(pc, dummy.matrix);
+      const cc = mission==='sort'?ZC3[carryK[i]] : mission==='rescue'?new THREE.Color(0xff5b6b) : COL.haul;
+      cc.toArray(payloadMesh.instanceColor.array, pc*3); pc++;
+    }
   }
-  robotMesh.count=N; robotMesh.instanceMatrix.needsUpdate=true; robotMesh.instanceColor.needsUpdate=true;
-  payloadMesh.count=pc; payloadMesh.instanceMatrix.needsUpdate=true;
+  robotMesh.count=NMAX; robotMesh.instanceMatrix.needsUpdate=true; robotMesh.instanceColor.needsUpdate=true;
+  payloadMesh.count=pc; payloadMesh.instanceMatrix.needsUpdate=true; if(pc>0) payloadMesh.instanceColor.needsUpdate=true;
 
   if(mission==='rescue' && survMesh){
     for(let k=0;k<survivors.length;k++){ const v=survivors[k];
-      if(v.active){ dummy.position.set(v.x, BLK*0.5+Math.sin(performance.now()*0.004+k)*BLK*0.2, v.z); dummy.scale.setScalar(1); }
+      if(v.active){ dummy.position.set(v.x, BLK*0.5+Math.sin(simTime*4+k)*BLK*0.2, v.z); dummy.scale.setScalar(1); }
       else { dummy.position.set(0,-99,0); dummy.scale.setScalar(1e-4); }
       dummy.rotation.set(0,0,0); dummy.updateMatrix(); survMesh.setMatrixAt(k,dummy.matrix); }
     survMesh.instanceMatrix.needsUpdate=true;
   }
+  if(mission==='sort' && crateMesh){
+    let n=0;
+    for(const c of crates){ if(c.state!==0) continue;
+      dummy.position.set(c.x, BLK*0.4+Math.sin(simTime*3+n)*BLK*0.08, c.z); dummy.rotation.set(0,simTime*0.8+n,0); dummy.scale.setScalar(1); dummy.updateMatrix();
+      crateMesh.setMatrixAt(n,dummy.matrix); ZC3[c.k].toArray(crateMesh.instanceColor.array,n*3); n++; }
+    crateMesh.count=n; crateMesh.instanceMatrix.needsUpdate=true; if(n>0) crateMesh.instanceColor.needsUpdate=true;
+  }
+  if(mission==='defend' && intruderMesh && intruder){
+    intruderMesh.position.set(intruder.x, BODY*2 + Math.sin(simTime*5)*BODY*0.3, intruder.z);
+    intruderMesh.rotation.y=simTime*2;
+    const s=1+Math.sin(simTime*8)*0.12; intruderMesh.scale.setScalar(s);
+  }
+  if(sweep) sweep.rotation.y=-simTime*0.7;
 }
 
-// ---- gyro -> camera --------------------------------------------------------
+// ---------- gyro -> camera ---------------------------------------------------
 const zee=new THREE.Vector3(0,0,1), q0=new THREE.Quaternion(), q1=new THREE.Quaternion(-Math.sqrt(0.5),0,0,Math.sqrt(0.5)), eu=new THREE.Euler();
 function applyGyro(){ eu.set(orient.beta, orient.alpha, -orient.gamma, 'YXZ');
   camera.quaternion.setFromEuler(eu); camera.quaternion.multiply(q1); camera.quaternion.multiply(q0.setFromAxisAngle(zee,-screenAngle)); }
@@ -396,45 +664,76 @@ function applyGyro(){ eu.set(orient.beta, orient.alpha, -orient.gamma, 'YXZ');
 let last=performance.now();
 function loop(ts){
   const dt=Math.min(0.033,(ts-last)/1000||0.016); last=ts;
-  step(dt); render();
+  step(dt*timeScale); render();
   if(mode==='live' && orient.has){ applyGyro(); if(!didAutoCenter){ recenter(); didAutoCenter=true; } }
   else if(mode==='preview'){ controls.update(); }
   renderer.render(scene,camera);
 }
 
-// ---- HUD / UI --------------------------------------------------------------
+// ===========================================================================
+// HUD / UI
+// ===========================================================================
 function setHUD(){
-  document.getElementById('missName').textContent = mission==='construction'?'Construction':'Search & Rescue';
+  document.getElementById('missName').textContent=MISSIONS[mission];
   const m=document.getElementById('metric');
-  if(mission==='construction') m.textContent = `Built ${progress}/${goal} blocks`;
-  else m.textContent = `Rescued ${progress}/${goal}`;
-  document.getElementById('barFill').style.width = Math.round(progress/goal*100)+'%';
+  if(mission==='construction') m.textContent=`Built ${progress}/${goal}`;
+  else if(mission==='sort') m.textContent=`Sorted ${progress}/${goal}`;
+  else if(mission==='rescue') m.textContent=`Rescued ${progress}/${goal}`;
+  else m.textContent=`Repelled ${progress}/${goal}`;
+  document.getElementById('barFill').style.width=Math.round(progress/goal*100)+'%';
   document.querySelectorAll('[data-m]').forEach(c=>c.classList.toggle('active', c.dataset.m===mission));
 }
-function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1; clearTimeout(el._t); el._t=setTimeout(()=>el.style.opacity=0,1800); }
+setInterval(()=>{ // telemetry ticker
+  if(mode==='menu') return;
+  const t=Math.round(simTime), mm=(t/60)|0, ss=String(t%60).padStart(2,'0');
+  let aliveN=0; for(let i=0;i<NMAX;i++) if(alive[i]) aliveN++;
+  const mins=simTime/60, rate=mins>0.05?(progress/mins):0;
+  document.getElementById('tTime').textContent=`⏱ ${mm}:${ss}`;
+  document.getElementById('tRate').textContent=`⚡ ${rate.toFixed(1)}/min`;
+  document.getElementById('tFleet').textContent=`🤖 ${aliveN}/${startAlive}`;
+}, 400);
+
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1; clearTimeout(el._t); el._t=setTimeout(()=>el.style.opacity=0,1900); }
 
 function recenter(){ const f=new THREE.Vector3(); camera.getWorldDirection(f); f.y=0; if(f.lengthSq()<1e-6) f.set(0,0,-1); f.normalize();
   lab.position.set(f.x*DIST, -0.15, f.z*DIST); toast('Lab centered in front of you'); }
 
 function buildUI(){
   const rm=document.getElementById('rowMission');
-  [['construction','🏗 Construction'],['rescue','🚁 Search & Rescue']].forEach(([m,label])=>{
+  [['construction','🏗 Construction'],['sort','📦 Cargo Sort'],['rescue','🚁 Rescue'],['defend','🛡 Defend']].forEach(([m,label])=>{
     const c=document.createElement('div'); c.className='chip'; c.dataset.m=m; c.textContent=label;
-    c.onclick=()=>{ celebrated=false; setMission(m); toast(label.replace(/^[^ ]+ /,'')+' mission'); }; rm.appendChild(c);
+    c.onclick=()=>{ setMission(m); toast(MISSIONS[m]+' mission'); }; rm.appendChild(c);
   });
   const rf=document.getElementById('rowFx');
-  const rc=document.createElement('div'); rc.className='chip'; rc.textContent='🎯 Recenter'; rc.onclick=recenter;
-  const kill=document.createElement('div'); kill.className='chip warn'; kill.textContent='💥 Kill 25%';
-  kill.onclick=()=>{ let live=[]; for(let i=0;i<N;i++) if(alive[i])live.push(i); let k=Math.round(live.length*0.25);
-    while(k-->0){ const r=(Math.random()*live.length)|0; alive[live[r]]=0; live.splice(r,1);} toast('Robots down — swarm reassigns'); };
-  const jam=document.createElement('div'); jam.className='chip warn'; jam.textContent='📡 Jam 6s';
-  jam.onclick=()=>{ jamT=6; toast('Comms jammed — robots scatter'); };
-  const reset=document.createElement('div'); reset.className='chip'; reset.textContent='🔄 Reset';
-  reset.onclick=()=>{ celebrated=false; setMission(mission); toast('Mission reset'); };
-  [rc,kill,jam,reset].forEach(c=>rf.appendChild(c));
+  const rc=mkChip('🎯 Recenter', ()=>recenter());
+  const dep=mkChip('➕ Deploy 25', ()=>{ let n=0;
+    for(let i=0;i<NMAX&&n<25;i++){ if(alive[i])continue; alive[i]=1; st[i]=0; job[i]=-1;
+      const a=Math.random()*Math.PI*2; pos[i*3]=Math.cos(a)*WORLD; pos[i*3+1]=BODY; pos[i*3+2]=Math.sin(a)*WORLD;
+      vel[i*3]=vel[i*3+1]=vel[i*3+2]=0; n++; }
+    if(n>0){ startAlive=Math.min(NMAX,startAlive+n); toast('➕ '+n+' reinforcements deployed'); } else toast('Fleet already at max'); });
+  dep.classList.add('good');
+  const kill=mkChip('💥 Kill 25%', ()=>{ let live=[]; for(let i=0;i<NMAX;i++) if(alive[i])live.push(i);
+    let k=Math.round(live.length*0.25);
+    while(k-->0){ const r=(Math.random()*live.length)|0; const idx=live[r]; alive[idx]=0;
+      burst(pos[idx*3],pos[idx*3+1],pos[idx*3+2],0xff5b6b,10,0.3);
+      // the swarm recovers lost payloads: drop crates/survivors back into the world
+      if(mission==='sort'&&job[idx]>=0&&crates[job[idx]]){ const c=crates[job[idx]];
+        if(c.taken===idx) c.taken=-1;
+        if(st[idx]===1&&c.state===1){ c.state=0; c.taken=-1; c.x=pos[idx*3]; c.z=pos[idx*3+2]; } }
+      if(mission==='rescue'&&st[idx]===1&&job[idx]>=0&&survivors[job[idx]])
+        { const v=survivors[job[idx]]; v.active=true; v.x=pos[idx*3]; v.z=pos[idx*3+2]; }
+      live.splice(r,1); }
+    toast('💥 Robots down — swarm reassigning'); }); kill.classList.add('warn');
+  const jam=mkChip('📡 Jam 6s', ()=>{ jamT=6; toast('📡 Comms jammed — robots blind'); }); jam.classList.add('warn');
+  const spd=mkChip('⏩ ×1', function(){ timeScale=timeScale===1?2:1; this.textContent=timeScale===2?'⏩ ×2':'⏩ ×1'; this.classList.toggle('active',timeScale===2); });
+  const reset=mkChip('🔄 Reset', ()=>{ setMission(mission); toast('Mission reset'); });
+  [rc,dep,kill,jam,spd,reset].forEach(c=>rf.appendChild(c));
 }
+function mkChip(label,fn){ const c=document.createElement('div'); c.className='chip'; c.textContent=label; c.onclick=fn; return c; }
 
-// ---- start flows -----------------------------------------------------------
+// ===========================================================================
+// Start flows
+// ===========================================================================
 async function enableOrientation(){ try{
   if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
     return (await DeviceOrientationEvent.requestPermission())==='granted'; } }catch(e){} return true; }
@@ -443,11 +742,12 @@ document.getElementById('startPreview').onclick=()=>{
   mode='preview'; controls.enabled=true;
   lab.position.set(0,-0.15,-DIST);
   controls.target.set(0,-0.05,-DIST);
-  camera.position.set(0, 0.5, -DIST+0.95);   // 3/4 view looking down at the build
+  camera.position.set(0, 0.5, -DIST+0.95);
   controls.update();
   document.getElementById('intro').style.display='none'; document.getElementById('ui').style.display='block';
   document.getElementById('hint').style.display='none';
 };
+
 document.getElementById('startCam').onclick=async ()=>{
   const note=document.getElementById('note');
   if(!navigator.mediaDevices?.getUserMedia){ note.textContent='This browser can’t open the camera — tap Preview instead.'; return; }
@@ -463,6 +763,8 @@ document.getElementById('startCam').onclick=async ()=>{
   setTimeout(()=>{ if(!didAutoCenter) recenter(); },1200);
   setTimeout(()=>{ const h=document.getElementById('hint'); if(h) h.style.display='none'; },6500);
 };
+
+init();
 </script>
 </body>
 </html>
