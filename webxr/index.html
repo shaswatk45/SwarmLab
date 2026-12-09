@@ -116,6 +116,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { ARButton } from 'three/addons/webxr/ARButton.js';
 
 // ---------------------------------------------------------------------------
 // SwarmLab AR — a WebXR port of the Unity swarm sim. Same ideas (boids,
@@ -134,8 +135,9 @@ const AGENT = 0.016;           // agent size (m)
 let renderer, scene, camera, controls;
 let swarmRoot, mesh, dummy = new THREE.Object3D();
 let reticle, hitTestSource = null, hitTestRequested = false;
-let placed = false, mode = 'preview';
+let placed = false, mode = 'menu';   // menu -> preview | ar
 let xrRefSpace = null;
+let arSupported = false;
 
 const pos = new Float32Array(N*3);
 const vel = new Float32Array(N*3);
@@ -168,6 +170,7 @@ function init(){
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   renderer.xr.enabled = true;
+  renderer.setClearColor(0x000000, 0);   // transparent so the AR camera shows through
   document.body.appendChild(renderer.domElement);
 
   scene.add(new THREE.HemisphereLight(0xbfe9ff, 0x101828, 1.1));
@@ -454,8 +457,8 @@ async function checkSupport(){
     return;
   }
   try{
-    const ok = await navigator.xr.isSessionSupported('immersive-ar');
-    if(!ok){ note.innerHTML='ℹ️ AR not available on this device/browser — tap <b>Preview</b> to see it on screen. (Android Chrome + ARCore gives full AR.)';
+    arSupported = await navigator.xr.isSessionSupported('immersive-ar');
+    if(!arSupported){ note.innerHTML='ℹ️ AR not available on this device/browser — tap <b>Preview</b> to see it on screen. (Android Chrome + ARCore gives full AR.)';
       document.getElementById('startAR').style.opacity=.5; }
     else note.textContent = 'Tip: good lighting + a textured floor helps the phone lock on fast.';
   }catch(e){ note.textContent=''; }
@@ -469,39 +472,63 @@ document.getElementById('startPreview').onclick = ()=>{
   swarmRoot.position.set(0, 0, 0);
 };
 
-document.getElementById('startAR').onclick = async ()=>{
-  if(!('xr' in navigator)) { toast('No WebXR here — use Preview'); return; }
-  let session;
-  try{
-    const overlay = document.getElementById('ui');
-    // taps on the UI must not also fire an AR "select"
-    overlay.addEventListener('beforexrselect', e=>e.preventDefault());
-    session = await navigator.xr.requestSession('immersive-ar', {
-      requiredFeatures:['hit-test'],
-      optionalFeatures:['dom-overlay','light-estimation'],
-      domOverlay:{ root: overlay }
-    });
-  }catch(err){ toast('Could not start AR: '+err.message); return; }
+// --- AR via Three.js ARButton (handles the session, transparent clear, and
+//     making the GL context XR-compatible — the reliable path). We hide its
+//     default button and drive it from our own "Enter AR" button. ---
+const overlay = document.getElementById('ui');
+overlay.addEventListener('beforexrselect', e=>e.preventDefault()); // UI taps aren't AR selects
 
+const arButton = ARButton.createButton(renderer, {
+  requiredFeatures:['hit-test'],
+  optionalFeatures:['dom-overlay','light-estimation','local-floor'],
+  domOverlay:{ root: overlay }
+});
+// ARButton re-asserts its own display async, so park it in an invisible,
+// click-through wrapper rather than fighting its inline style. Programmatic
+// .click() still fires its handler and keeps our user gesture.
+const arHolder = document.createElement('div');
+arHolder.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;';
+arHolder.appendChild(arButton);
+document.body.appendChild(arHolder);
+
+// place the swarm where the user taps
+function onSelect(){
+  if(placed || !reticle.visible) return;
+  swarmRoot.position.setFromMatrixPosition(reticle.matrix);
+  swarmRoot.visible=true; placed=true; reticle.visible=false;
+  document.getElementById('hint').style.display='none';
+  resetSwarm();
+  toast('Swarm placed — walk around it');
+}
+
+renderer.xr.addEventListener('sessionstart', ()=>{
   mode='ar'; placed=false; controls.enabled=false;
+  hitTestRequested=false; hitTestSource=null; reticle.visible=false;
   swarmRoot.visible=false;
+  document.body.style.background='transparent';
   document.getElementById('intro').style.display='none';
   overlay.style.display='block';
   document.getElementById('hint').style.display='block';
+  const s = renderer.xr.getSession();
+  if(s) s.addEventListener('select', onSelect);
+});
 
-  renderer.xr.setReferenceSpaceType('local');
-  await renderer.xr.setSession(session);
+renderer.xr.addEventListener('sessionend', ()=>{
+  // Back to a usable screen instead of a black dead-end.
+  mode='menu';
+  document.body.style.background='';
+  overlay.style.display='none';
+  document.getElementById('intro').style.display='flex';
+  const note=document.getElementById('note');
+  if(!placed) note.innerHTML = 'AR closed before placing the swarm. Make sure you allow the camera, then tap <b>Enter AR</b> again — or use <b>Preview</b>.';
+});
 
-  // place the swarm where the user taps
-  const onSelect = ()=>{
-    if(placed || !reticle.visible) return;
-    swarmRoot.position.setFromMatrixPosition(reticle.matrix);
-    swarmRoot.visible=true; placed=true; reticle.visible=false;
-    document.getElementById('hint').style.display='none';
-    resetSwarm();
-    toast('Swarm placed — walk around it');
-  };
-  session.addEventListener('select', onSelect);
+document.getElementById('startAR').onclick = ()=>{
+  const note = document.getElementById('note');
+  if(!('xr' in navigator)){ note.innerHTML='⚠️ No WebXR in this browser. On Android open this page in <b>Chrome</b>; or tap <b>Preview</b>.'; return; }
+  if(!arSupported){ note.innerHTML='ℹ️ This device can’t do in-browser AR (needs Android Chrome + ARCore installed/updated). Tap <b>Preview</b> to see it on screen.'; return; }
+  note.textContent = 'Starting AR… allow the camera when asked, then point at your floor and tap.';
+  arButton.click();   // synchronous — keeps the user gesture so requestSession is allowed
 };
 </script>
 </body>
