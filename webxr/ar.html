@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>SwarmLab AR — Live Camera</title>
+<style>
+  :root { --cyan:#19e6f2; --ink:#05080f; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#000;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#eaf6ff; }
+  #cam { position:fixed; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; background:#000; }
+  canvas { position:fixed; inset:0; z-index:1; }
+
+  #intro { position:fixed; inset:0; z-index:40; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:28px;
+    background: radial-gradient(1200px 600px at 50% -10%, rgba(25,230,242,.18), transparent 60%),
+      radial-gradient(900px 500px at 50% 120%, rgba(120,90,255,.18), transparent 60%), var(--ink); }
+  #intro h1 { font-size:clamp(26px,7vw,46px); margin:0 0 6px; font-weight:800; letter-spacing:.5px;
+    background:linear-gradient(90deg,#19e6f2,#8ab4ff,#b78cff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #intro .sub { opacity:.78; font-size:clamp(13px,3.6vw,16px); max-width:560px; line-height:1.5; }
+  #intro .tag { margin-top:4px; font-size:12px; letter-spacing:3px; opacity:.5; text-transform:uppercase; }
+  .btn { appearance:none; border:1px solid rgba(25,230,242,.5); border-radius:14px;
+    background:linear-gradient(180deg, rgba(25,230,242,.22), rgba(25,230,242,.06));
+    color:#eaffff; font-weight:700; font-size:16px; padding:14px 26px; margin-top:24px; cursor:pointer; backdrop-filter:blur(6px); }
+  .btn:active { transform:translateY(1px) scale(.99); }
+  .btn.ghost { border-color:rgba(255,255,255,.25); background:linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.02)); margin-top:12px; font-size:14px; }
+  #note { margin-top:18px; font-size:12px; opacity:.65; max-width:470px; line-height:1.5; }
+
+  #ui { position:fixed; inset:0; z-index:30; pointer-events:none; display:none; }
+  #hud { position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:12px; right:12px;
+    display:flex; gap:8px; justify-content:space-between; }
+  .pill { background:rgba(5,12,22,.55); border:1px solid rgba(25,230,242,.35); border-radius:999px;
+    padding:8px 14px; font-size:13px; font-weight:600; backdrop-filter:blur(8px); display:flex; gap:10px; align-items:center; }
+  .pill .dot { width:8px; height:8px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); }
+  #metric { font-variant-numeric:tabular-nums; opacity:.85; font-weight:500; }
+  #hint { position:absolute; left:50%; top:16%; transform:translateX(-50%); background:rgba(5,12,22,.6);
+    border:1px solid rgba(25,230,242,.35); border-radius:14px; padding:10px 16px; font-size:13px; text-align:center;
+    max-width:84vw; backdrop-filter:blur(8px); }
+  #dock { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+    padding:0 10px; display:flex; flex-direction:column; gap:8px; }
+  .row { display:flex; gap:7px; justify-content:center; flex-wrap:wrap; pointer-events:auto; }
+  .chip { border:1px solid rgba(255,255,255,.18); border-radius:12px; padding:9px 12px; font-size:13px; font-weight:650;
+    color:#eaf6ff; background:rgba(5,12,22,.55); backdrop-filter:blur(8px); cursor:pointer; white-space:nowrap; user-select:none; }
+  .chip.active { border-color:var(--cyan); background:rgba(25,230,242,.22); box-shadow:0 0 16px rgba(25,230,242,.25); }
+  .chip.warn { border-color:rgba(255,120,120,.5); }
+  .chip.warn.active { background:rgba(255,90,90,.25); border-color:#ff8a8a; }
+  #toast { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 150px); transform:translateX(-50%);
+    background:rgba(5,12,22,.8); border:1px solid rgba(25,230,242,.4); padding:9px 14px; border-radius:10px; font-size:13px;
+    opacity:0; transition:opacity .3s; pointer-events:none; }
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+
+<div id="intro">
+  <div class="tag">VR / AR Lab · Live Camera · build 1</div>
+  <h1>SwarmLab AR</h1>
+  <div class="sub">Hold your phone up and look around — the robot swarm floats in your room through the
+    live camera. Move and tilt the phone to see them working from any angle.</div>
+  <button class="btn" id="startCam">Launch Camera AR</button>
+  <button class="btn ghost" id="startPreview">No camera? Preview on screen</button>
+  <div id="note">Works on any phone with a camera — no ARCore or special AR app needed.</div>
+</div>
+
+<div id="ui">
+  <div id="hud">
+    <div class="pill"><span class="dot"></span><span id="expName">Flocking</span></div>
+    <div class="pill"><span id="metric">—</span></div>
+  </div>
+  <div id="hint">Look around with your phone to find the swarm. Tap <b>Recenter</b> to bring it in front of you.</div>
+  <div id="toast"></div>
+  <div id="dock">
+    <div class="row" id="rowExp"></div>
+    <div class="row" id="rowFx"></div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------------------------------------------------------------------------
+// SwarmLab "magic window" AR — live camera as the background + the phone's
+// gyroscope to look around a 3D robot swarm. No WebXR, no ARCore: just
+// getUserMedia + deviceorientation, so it runs on essentially any phone.
+// ---------------------------------------------------------------------------
+const N=240, R=0.6, MAXSPEED=0.28, MAXFORCE=0.9, NEIGH=0.16, AGENT=0.016;
+const DIST=1.4;  // how far in front of you the swarm floats (metres)
+
+let renderer, scene, camera, controls, swarmRoot, mesh, dummy=new THREE.Object3D();
+let mode='menu';                 // menu | live | preview
+let orient={alpha:0,beta:0,gamma:0, has:false};
+let screenAngle=0;
+
+const pos=new Float32Array(N*3), vel=new Float32Array(N*3), alive=new Uint8Array(N);
+let jammed=false, behaviour='flocking', color=new THREE.Color();
+const PAL={flocking:0x19e6f2,rendezvous:0xffd166,formation:0xb78cff,disperse:0x6ee7b7,rescue:0xff6b6b};
+let slots=null, survivors=null, found=0;
+
+init();
+
+function init(){
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.01, 50);
+
+  renderer=new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setClearColor(0x000000, 0);           // transparent -> camera shows through
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xbfe9ff,0x101828,1.2));
+  const d=new THREE.DirectionalLight(0xffffff,1.3); d.position.set(1,2,1); scene.add(d);
+
+  swarmRoot=new THREE.Group(); swarmRoot.position.set(0,0,-DIST); scene.add(swarmRoot);
+
+  const geo=new THREE.CapsuleGeometry(AGENT*0.5, AGENT*1.4, 3, 6); geo.rotateX(Math.PI/2);
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff, emissive:0x19e6f2, emissiveIntensity:1.6, roughness:.35, metalness:.1});
+  mesh=new THREE.InstancedMesh(geo, mat, N); mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(N*3),3);
+  swarmRoot.add(mesh);
+
+  const ring=new THREE.Mesh(new THREE.RingGeometry(R*0.98,R*1.04,64),
+    new THREE.MeshBasicMaterial({color:0x19e6f2, transparent:true, opacity:.3, side:THREE.DoubleSide}));
+  ring.rotation.x=-Math.PI/2; ring.position.y=-R*0.6; swarmRoot.add(ring);
+
+  controls=new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0,0,-DIST); controls.enableDamping=true; controls.enabled=false;
+
+  resetSwarm(); buildUI();
+  addEventListener('resize', onResize); onResize();
+  addEventListener('deviceorientation', e=>{
+    if(e.alpha==null) return;
+    orient.alpha=THREE.MathUtils.degToRad(e.alpha);
+    orient.beta =THREE.MathUtils.degToRad(e.beta||0);
+    orient.gamma=THREE.MathUtils.degToRad(e.gamma||0);
+    orient.has=true;
+  }, true);
+  screenAngle = (screen.orientation && screen.orientation.angle || 0) * Math.PI/180;
+  renderer.setAnimationLoop(loop);
+}
+function onResize(){ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); }
+
+// ---- swarm sim (same model as the desktop Unity lab) ----------------------
+function resetSwarm(){
+  for(let i=0;i<N;i++){
+    const d=Math.cbrt(Math.random())*R*0.8, u=Math.random()*2-1, th=Math.random()*Math.PI*2, s=Math.sqrt(1-u*u);
+    pos[i*3]=s*Math.cos(th)*d; pos[i*3+1]=u*d*0.8; pos[i*3+2]=s*Math.sin(th)*d;
+    vel[i*3]=(Math.random()*2-1)*MAXSPEED*0.4; vel[i*3+1]=(Math.random()*2-1)*MAXSPEED*0.2; vel[i*3+2]=(Math.random()*2-1)*MAXSPEED*0.4;
+    alive[i]=1;
+  }
+  jammed=false; applyColor(); activate();
+}
+function applyColor(){
+  const base=new THREE.Color(PAL[behaviour]||0x19e6f2); mesh.material.emissive.copy(base);
+  for(let i=0;i<N;i++){ color.copy(base); color.toArray(mesh.instanceColor.array,i*3); }
+  mesh.instanceColor.needsUpdate=true;
+}
+function activate(){
+  slots=null; survivors=null; found=0;
+  if(behaviour==='formation'){ slots=new Float32Array(N*3);
+    for(let i=0;i<N;i++){ const y=1-(i/(N-1))*2, r=Math.sqrt(1-y*y), ph=i*2.399963;
+      slots[i*3]=Math.cos(ph)*r*R*0.75; slots[i*3+1]=y*R*0.55; slots[i*3+2]=Math.sin(ph)*r*R*0.75; } }
+  if(behaviour==='rescue'){ survivors=[]; for(let k=0;k<10;k++){ const d=Math.random()*R*0.8,a=Math.random()*Math.PI*2;
+    survivors.push({x:Math.cos(a)*d,y:-R*0.4,z:Math.sin(a)*d,hit:false}); } }
+  setHUD();
+}
+function step(dt){
+  const r2=NEIGH*NEIGH; let cx=0,cy=0,cz=0,ca=0;
+  for(let i=0;i<N;i++){ if(!alive[i])continue; cx+=pos[i*3];cy+=pos[i*3+1];cz+=pos[i*3+2];ca++; }
+  if(ca>0){cx/=ca;cy/=ca;cz/=ca;}
+  let conn=0;
+  for(let i=0;i<N;i++){
+    if(!alive[i])continue;
+    const ix=pos[i*3],iy=pos[i*3+1],iz=pos[i*3+2]; let fx=0,fy=0,fz=0;
+    if(!jammed && (behaviour==='flocking'||behaviour==='disperse')){
+      let sx=0,sy=0,sz=0,ax=0,ay=0,az=0,hx=0,hy=0,hz=0,n=0;
+      for(let j=0;j<N;j++){ if(j===i||!alive[j])continue;
+        const dx=ix-pos[j*3],dy=iy-pos[j*3+1],dz=iz-pos[j*3+2],d2=dx*dx+dy*dy+dz*dz;
+        if(d2<r2&&d2>1e-8){ const d=Math.sqrt(d2); sx+=dx/d;sy+=dy/d;sz+=dz/d;
+          ax+=vel[j*3];ay+=vel[j*3+1];az+=vel[j*3+2]; hx+=pos[j*3];hy+=pos[j*3+1];hz+=pos[j*3+2]; n++; } }
+      conn+=n;
+      if(n>0){ if(behaviour==='disperse'){ fx+=sx*3.2;fy+=sy*3.2;fz+=sz*3.2; }
+        else { fx+=sx*1.7;fy+=sy*1.7;fz+=sz*1.7; fx+=(ax/n)*0.9;fy+=(ay/n)*0.9;fz+=(az/n)*0.9;
+          fx+=((hx/n)-ix)*1.1;fy+=((hy/n)-iy)*1.1;fz+=((hz/n)-iz)*1.1; } }
+    } else if(behaviour==='rendezvous'){
+      fx+=(cx-ix)*1.6;fy+=(cy-iy)*1.6;fz+=(cz-iz)*1.6;
+      for(let j=0;j<N;j++){ if(j===i||!alive[j])continue; const dx=ix-pos[j*3],dy=iy-pos[j*3+1],dz=iz-pos[j*3+2],d2=dx*dx+dy*dy+dz*dz;
+        if(d2<(AGENT*2)*(AGENT*2)&&d2>1e-8){const d=Math.sqrt(d2);fx+=dx/d*0.6;fy+=dy/d*0.6;fz+=dz/d*0.6;conn++;} }
+    } else if(behaviour==='formation'){ fx+=(slots[i*3]-ix)*2.4;fy+=(slots[i*3+1]-iy)*2.4;fz+=(slots[i*3+2]-iz)*2.4; }
+    else if(behaviour==='rescue'){
+      let best=-1,bd=1e9; for(let k=0;k<survivors.length;k++){const s=survivors[k];if(s.hit)continue;
+        const dx=s.x-ix,dy=s.y-iy,dz=s.z-iz,d2=dx*dx+dy*dy+dz*dz; if(d2<bd){bd=d2;best=k;}}
+      if(best>=0){const s=survivors[best]; fx+=(s.x-ix)*1.8;fy+=(s.y-iy)*1.8;fz+=(s.z-iz)*1.8;
+        if(bd<(AGENT*2.5)*(AGENT*2.5))s.hit=true; }
+      else { fx+=(cx-ix)*0.8;fy+=(cy-iy)*0.8;fz+=(cz-iz)*0.8; }
+      for(let j=0;j<N;j++){ if(j===i||!alive[j])continue; const dx=ix-pos[j*3],dy=iy-pos[j*3+1],dz=iz-pos[j*3+2],d2=dx*dx+dy*dy+dz*dz;
+        if(d2<(AGENT*3)*(AGENT*3)&&d2>1e-8){const d=Math.sqrt(d2);fx+=dx/d*0.7;fy+=dy/d*0.7;fz+=dz/d*0.7;} }
+    }
+    const dist=Math.sqrt(ix*ix+iy*iy+iz*iz);
+    if(dist>R){const k=(dist-R)*6; fx-=ix/dist*k;fy-=iy/dist*k;fz-=iz/dist*k;}
+    const fm=Math.hypot(fx,fy,fz); if(fm>MAXFORCE){const s=MAXFORCE/fm;fx*=s;fy*=s;fz*=s;}
+    vel[i*3]+=fx*dt;vel[i*3+1]+=fy*dt;vel[i*3+2]+=fz*dt;
+    const sp=Math.hypot(vel[i*3],vel[i*3+1],vel[i*3+2]); if(sp>MAXSPEED){const s=MAXSPEED/sp;vel[i*3]*=s;vel[i*3+1]*=s;vel[i*3+2]*=s;}
+    pos[i*3]+=vel[i*3]*dt;pos[i*3+1]+=vel[i*3+1]*dt;pos[i*3+2]+=vel[i*3+2]*dt;
+  }
+  if(behaviour==='rescue') found=survivors.filter(s=>s.hit).length;
+  window.__conn = ca>0?conn/ca:0;
+}
+function render(){
+  for(let i=0;i<N;i++){
+    if(!alive[i]){ dummy.position.set(0,-9999,0); dummy.scale.setScalar(1e-4); dummy.updateMatrix(); mesh.setMatrixAt(i,dummy.matrix); continue; }
+    dummy.position.set(pos[i*3],pos[i*3+1],pos[i*3+2]);
+    const vx=vel[i*3],vy=vel[i*3+1],vz=vel[i*3+2];
+    if(vx*vx+vy*vy+vz*vz>1e-7) dummy.lookAt(pos[i*3]+vx,pos[i*3+1]+vy,pos[i*3+2]+vz);
+    dummy.scale.setScalar(1); dummy.updateMatrix(); mesh.setMatrixAt(i,dummy.matrix);
+  }
+  mesh.count=N; mesh.instanceMatrix.needsUpdate=true;
+}
+
+// ---- gyroscope -> camera orientation (the classic formula) ----------------
+const zee=new THREE.Vector3(0,0,1), q0=new THREE.Quaternion(), q1=new THREE.Quaternion(-Math.sqrt(0.5),0,0,Math.sqrt(0.5)), eu=new THREE.Euler();
+function applyGyro(){
+  eu.set(orient.beta, orient.alpha, -orient.gamma, 'YXZ');
+  camera.quaternion.setFromEuler(eu);
+  camera.quaternion.multiply(q1);
+  camera.quaternion.multiply(q0.setFromAxisAngle(zee, -screenAngle));
+}
+
+let last=performance.now();
+function loop(ts){
+  const dt=Math.min(0.033,(ts-last)/1000||0.016); last=ts;
+  step(dt); render();
+  if(mode==='live' && orient.has){ applyGyro(); }
+  else if(mode==='preview'){ controls.update(); }
+  renderer.render(scene,camera);
+}
+
+// ---- UI -------------------------------------------------------------------
+function setHUD(){
+  document.getElementById('expName').textContent=({flocking:'Flocking',rendezvous:'Rendezvous',formation:'Formation',disperse:'Dispersion (coverage)',rescue:'Search & Rescue'})[behaviour];
+  document.querySelectorAll('[data-b]').forEach(c=>c.classList.toggle('active',c.dataset.b===behaviour));
+}
+function updateMetric(){
+  const m=document.getElementById('metric'); const live=alive.reduce((a,b)=>a+b,0);
+  m.textContent = behaviour==='rescue' ? `${live} robots · found ${found}/${survivors?survivors.length:0}`
+    : `${live} robots · ø ${(window.__conn||0).toFixed(1)} neighbours`;
+}
+setInterval(updateMetric,300);
+function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.style.opacity=1; clearTimeout(el._t); el._t=setTimeout(()=>el.style.opacity=0,1400); }
+
+function recenter(){
+  // place the swarm along the camera's current horizontal forward
+  const f=new THREE.Vector3(); camera.getWorldDirection(f); f.y=0;
+  if(f.lengthSq()<1e-6) f.set(0,0,-1); f.normalize();
+  swarmRoot.position.set(f.x*DIST, -0.1, f.z*DIST);
+  toast('Swarm centered');
+}
+
+function buildUI(){
+  const exps=[['flocking','Flock'],['rendezvous','Rendezvous'],['formation','Formation'],['disperse','Coverage'],['rescue','Rescue']];
+  const rowExp=document.getElementById('rowExp');
+  exps.forEach(([b,label])=>{ const c=document.createElement('div'); c.className='chip'; c.dataset.b=b; c.textContent=label;
+    c.onclick=()=>{behaviour=b; applyColor(); activate(); toast(label);}; rowExp.appendChild(c); });
+  const rowFx=document.getElementById('rowFx');
+  const rc=document.createElement('div'); rc.className='chip'; rc.textContent='Recenter'; rc.onclick=recenter;
+  const kill=document.createElement('div'); kill.className='chip warn'; kill.textContent='Kill 20%';
+  kill.onclick=()=>{ let live=[]; for(let i=0;i<N;i++) if(alive[i])live.push(i); let k=Math.round(live.length*0.2);
+    while(k-->0){const r=(Math.random()*live.length)|0; alive[live[r]]=0; live.splice(r,1);} toast('Robots down'); };
+  const jam=document.createElement('div'); jam.className='chip warn'; jam.textContent='Jam comms';
+  jam.onclick=()=>{ jammed=!jammed; jam.classList.toggle('active',jammed); toast(jammed?'Comms jammed':'Comms restored'); };
+  const reset=document.createElement('div'); reset.className='chip'; reset.textContent='Reset'; reset.onclick=()=>{resetSwarm(); toast('Swarm reset');};
+  [rc,kill,jam,reset].forEach(c=>rowFx.appendChild(c));
+  setHUD();
+}
+
+// ---- start flows ----------------------------------------------------------
+async function enableOrientation(){
+  // iOS needs an explicit permission on a user gesture; Android does not.
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+      const p=await DeviceOrientationEvent.requestPermission(); return p==='granted';
+    }
+  }catch(e){}
+  return true;
+}
+
+document.getElementById('startPreview').onclick=()=>{
+  mode='preview'; controls.enabled=true; swarmRoot.position.set(0,0,-DIST); controls.target.set(0,0,-DIST);
+  camera.position.set(0,0,0);
+  document.getElementById('intro').style.display='none';
+  document.getElementById('ui').style.display='block';
+  document.getElementById('hint').style.display='none';
+};
+
+document.getElementById('startCam').onclick=async ()=>{
+  const note=document.getElementById('note');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ note.textContent='This browser can’t open the camera — tap Preview instead.'; return; }
+  note.textContent='Starting camera… allow it when asked.';
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:'environment'} }, audio:false });
+  }catch(err){
+    note.innerHTML='⚠️ Couldn’t open the camera ('+(err.name||'error')+'). Allow camera for this site (tap the icon left of the address bar → Permissions → Camera → Allow), then retry — or tap Preview.';
+    return;
+  }
+  const v=document.getElementById('cam'); v.srcObject=stream; await v.play().catch(()=>{});
+  await enableOrientation();
+
+  mode='live'; camera.position.set(0,0,0);
+  document.getElementById('intro').style.display='none';
+  document.getElementById('ui').style.display='block';
+  document.getElementById('hint').style.display='block';
+  recenter();
+  setTimeout(()=>{ const h=document.getElementById('hint'); if(h) h.style.display='none'; }, 5000);
+};
+</script>
+</body>
+</html>
